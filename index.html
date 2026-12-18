@@ -16,6 +16,8 @@
       --emerald-bg: #f0fdfa;
       --amber: #b45309;
       --amber-bg: #fffbeb;
+      --blue: #1d4ed8;
+      --blue-bg: #eff6ff;
       --tw-up: #dc2626;
       --tw-up-bg: #fef2f2;
       --tw-down: #16a34a;
@@ -40,10 +42,7 @@
       overflow-x: hidden;
     }
 
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-
+    .tabular { font-variant-numeric: tabular-nums; }
     .tw-up { color: var(--tw-up) !important; }
     .tw-down { color: var(--tw-down) !important; }
     .tw-neutral { color: var(--slate) !important; }
@@ -53,7 +52,7 @@
       max-width: 540px;
       margin: 0 auto;
       min-height: 100vh;
-      padding-bottom: 88px;
+      padding-bottom: 90px;
       position: relative;
     }
 
@@ -108,7 +107,7 @@
     }
 
     .fx-pill input {
-      width: 52px;
+      width: 54px;
       border: 1px solid #f59e0b;
       border-radius: 6px;
       padding: 2px 4px;
@@ -278,6 +277,45 @@
       display: block;
     }
 
+    /* Live Quote Diagnostic Banner */
+    .quote-status-bar {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--slate-light);
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quote-status-bar.ok {
+      background: var(--emerald-bg);
+      border-color: #99f6e4;
+      color: var(--emerald);
+    }
+    .quote-status-bar.warn {
+      background: var(--amber-bg);
+      border-color: #fde68a;
+      color: var(--amber);
+    }
+    .quote-status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .auto-toggle-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
     /* Buttons & Inputs */
     .btn {
       min-height: 40px;
@@ -297,6 +335,7 @@
     }
 
     .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary {
       background: var(--slate);
       color: #fff;
@@ -457,7 +496,7 @@
       border-radius: 999px;
       background: #f1f5f9;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 700;
     }
     .price-src-tag.live { background: #dcfce7; color: #15803d; }
     .price-src-tag.prev { background: #fef3c7; color: #b45309; }
@@ -585,7 +624,7 @@
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
     }
 
-    /* Toast & Diagnostic Banner */
+    /* Toast */
     .toast {
       position: fixed;
       top: 14px;
@@ -648,9 +687,10 @@
           <span class="brand-badge">BOX</span>
           <span>多帳戶資金盒記帳本</span>
         </div>
-        <div class="fx-pill" title="僅供總市值折合台幣提示顯示，不強制鎖定實際換匯金額">
-          <span>市值參考匯率</span>
+        <div class="fx-pill" title="啟動時會自動抓取即時匯率，也可手動微調；僅供總市值折算提示，不鎖定實際換匯金額">
+          <span>USD/TWD</span>
           <input type="number" id="refFxInput" step="0.01" min="1" inputmode="decimal" aria-label="USD/TWD 市值參考匯率" />
+          <button type="button" id="btnQuickFxSync" style="border:none;background:transparent;cursor:pointer;padding:0 2px;font-size:12px;" title="立即更新匯率">🔄</button>
         </div>
       </div>
       <div id="boxScopeBar" class="box-bar" role="tablist" aria-label="選擇證券戶資金盒"></div>
@@ -779,15 +819,26 @@
           </div>
         </div>
 
-        <!-- Quick Live / Previous Close Price Updater on Overview -->
+        <!-- Live / Previous Close Price & FX Updater on Overview -->
         <div class="card">
           <div class="section-header">
             <div>
-              <div class="section-title">即時股價 / 收盤價快速更新</div>
-              <div id="quoteStatusOverview" class="section-sub">支援自動抓最新／前日收盤價或手動輸入</div>
+              <div class="section-title">即時匯率與最新 / 前日收盤價</div>
+              <div class="section-sub">多源備援連線（證交所/櫃買/Yahoo/Stooq）</div>
             </div>
-            <button type="button" id="btnFetchQuotesOverview" class="btn btn-emerald btn-sm">🔄 更新股價</button>
+            <button type="button" id="btnFetchQuotesOverview" class="btn btn-emerald btn-sm">🔄 一鍵更新匯率與股價</button>
           </div>
+
+          <div id="quoteStatusOverviewBox" class="quote-status-bar">
+            <div class="quote-status-top">
+              <span id="quoteStatusOverview">準備連線同步最新報價與匯率...</span>
+              <label class="auto-toggle-lbl">
+                <input type="checkbox" id="chkAutoSyncOverview" checked />
+                <span>啟動自動抓價</span>
+              </label>
+            </div>
+          </div>
+
           <div id="overviewQuickPriceList"></div>
         </div>
       </section>
@@ -801,6 +852,16 @@
               <div id="portHeaderSub" class="section-sub">共 0 檔持股 · 紅漲綠跌</div>
             </div>
             <button type="button" id="btnFetchQuotesPortfolio" class="btn btn-emerald btn-sm">🔄 更新最新/收盤價</button>
+          </div>
+
+          <div id="quoteStatusPortBox" class="quote-status-bar">
+            <div class="quote-status-top">
+              <span id="quoteStatusPortfolio">支援台股上市/上櫃、美股即時價與前日收盤價</span>
+              <label class="auto-toggle-lbl">
+                <input type="checkbox" id="chkAutoSyncPortfolio" checked />
+                <span>啟動自動抓價</span>
+              </label>
+            </div>
           </div>
 
           <div class="kpi-grid-3 tabular">
@@ -1294,7 +1355,7 @@
       /* ========================================================================
          1. SAFE STORAGE & CORE UTILITIES
          ======================================================================== */
-      var STORAGE_KEY = "multi_box_fund_tracker_v4";
+      var STORAGE_KEY = "multi_box_fund_tracker_v5";
       var memoryStore = {};
 
       function storageGet(key) {
@@ -1302,9 +1363,7 @@
           if (typeof window !== "undefined" && window.localStorage) {
             return window.localStorage.getItem(key);
           }
-        } catch (e) {
-          /* Fallback to memoryStore in sandboxed iframe / private browsing */
-        }
+        } catch (e) {}
         return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
       }
 
@@ -1314,9 +1373,7 @@
           if (typeof window !== "undefined" && window.localStorage) {
             window.localStorage.setItem(key, val);
           }
-        } catch (e) {
-          /* Ignore quota/security error; memoryStore keeps session alive */
-        }
+        } catch (e) {}
       }
 
       function parseNum(v) {
@@ -1385,10 +1442,12 @@
 
       function todayStr() {
         var d = new Date();
-        var y = d.getFullYear();
-        var m = String(d.getMonth() + 1).padStart(2, "0");
-        var day = String(d.getDate()).padStart(2, "0");
-        return y + "-" + m + "-" + day;
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+
+      function nowTimeStr() {
+        var d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
       }
 
       function normalizeDate(raw) {
@@ -1414,7 +1473,7 @@
       }
 
       /* ========================================================================
-         2. BUILT-IN TAIWAN & US TICKER DIRECTORY
+         2. BUILT-IN TAIWAN & US TICKER DIRECTORY (INCLUDING OTC / BOND ETFs)
          ======================================================================== */
       var BUILTIN_TICKERS = {
         "2330": { name: "台積電", currency: "TWD" },
@@ -1432,6 +1491,8 @@
         "2382": { name: "廣達", currency: "TWD" },
         "3008": { name: "大立光", currency: "TWD" },
         "2603": { name: "長榮", currency: "TWD" },
+        "6488": { name: "環球晶", currency: "TWD" },
+        "8299": { name: "群聯", currency: "TWD" },
         "0050": { name: "元大台灣50", currency: "TWD" },
         "0056": { name: "元大高股息", currency: "TWD" },
         "00878": { name: "國泰永續高股息", currency: "TWD" },
@@ -1441,6 +1502,7 @@
         "00713": { name: "元大台灣高息低波", currency: "TWD" },
         "00679B": { name: "元大美債20年", currency: "TWD" },
         "00687B": { name: "國泰20年美債", currency: "TWD" },
+        "00937B": { name: "群益ESG投等債20+", currency: "TWD" },
         "NVDA": { name: "輝達 NVIDIA", currency: "USD" },
         "AAPL": { name: "蘋果 Apple", currency: "USD" },
         "MSFT": { name: "微軟 Microsoft", currency: "USD" },
@@ -1458,11 +1520,13 @@
       };
 
       /* ========================================================================
-         3. APPLICATION STATE & DEFAULT REALISTIC DEMO DATA
+         3. APPLICATION STATE & DEFAULT DEMO DATA
          ======================================================================== */
       function createDefaultState() {
         return {
           refFxRate: 32.5,
+          fxUpdatedAt: "",
+          autoSyncOnStart: true,
           livingInitCash: 450000,
           boxes: [
             {
@@ -1531,7 +1595,8 @@
         activeLedgerTab: "expense",
         ledgerLimit: 40,
         editingCtx: null,
-        parsedImportRows: []
+        parsedImportRows: [],
+        isFetchingQuotes: false
       };
 
       var stateVersion = 1;
@@ -1553,11 +1618,10 @@
               state.customTickers = state.customTickers || {};
               state.refFxRate = parseNum(state.refFxRate) || 32.5;
               state.livingInitCash = parseNum(state.livingInitCash);
+              if (typeof state.autoSyncOnStart !== "boolean") state.autoSyncOnStart = true;
               return;
             }
-          } catch (e) {
-            /* Corrupt JSON fallback */
-          }
+          } catch (e) {}
         }
         state = createDefaultState();
         saveState(true);
@@ -1593,7 +1657,327 @@
       }
 
       /* ========================================================================
-         4. ROBUST NEWTON-RAPHSON + BISECTION XIRR SOLVER
+         4. MULTI-SOURCE CORS-FRIENDLY EXCHANGE RATE & STOCK PRICE CASCADE
+         ======================================================================== */
+      var sessionTwseCache = null; /* { sym -> price } */
+      var sessionTpexCache = null; /* { sym -> price } */
+
+      function fetchWithTimeout(url, timeoutMs) {
+        var ms = timeoutMs || 6500;
+        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = setTimeout(function () {
+          if (controller) controller.abort();
+        }, ms);
+        return fetch(url, controller ? { signal: controller.signal, cache: "no-store" } : { cache: "no-store" })
+          .then(function (res) {
+            clearTimeout(timer);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.text();
+          })
+          .catch(function (err) {
+            clearTimeout(timer);
+            throw err;
+          });
+      }
+
+      /* Try direct fetch first (if allowDirect), then cascade through multiple CORS proxies */
+      function fetchTextWithCorsCascade(targetUrl, allowDirect) {
+        var strategies = [];
+        if (allowDirect) {
+          strategies.push(function () {
+            return fetchWithTimeout(targetUrl, 5500);
+          });
+        }
+        strategies.push(function () {
+          return fetchWithTimeout("https://corsproxy.io/?" + encodeURIComponent(targetUrl), 6500);
+        });
+        strategies.push(function () {
+          return fetchWithTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(targetUrl), 7000)
+            .then(function (txt) {
+              var obj = JSON.parse(txt);
+              if (obj && typeof obj.contents === "string" && obj.contents.length > 0) return obj.contents;
+              throw new Error("Empty allorigins wrapper");
+            });
+        });
+        strategies.push(function () {
+          return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(targetUrl), 7000);
+        });
+
+        function runStep(idx) {
+          if (idx >= strategies.length) return Promise.reject(new Error("All CORS routes failed"));
+          return strategies[idx]().catch(function () {
+            return runStep(idx + 1);
+          });
+        }
+        return runStep(0);
+      }
+
+      /* 4A. Fetch Live USD/TWD Exchange Rate (CORS-native APIs + Proxy Fallback) */
+      function fetchLiveUsdTwdRate() {
+        var fxSources = [
+          function () {
+            return fetchWithTimeout("https://open.er-api.com/v6/latest/USD", 5500).then(function (txt) {
+              var d = JSON.parse(txt);
+              var r = d && d.rates && parseNum(d.rates.TWD);
+              if (r > 20 && r < 50) return r;
+              throw new Error("Invalid er-api rate");
+            });
+          },
+          function () {
+            return fetchWithTimeout("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", 5500).then(function (txt) {
+              var d = JSON.parse(txt);
+              var r = d && d.usd && parseNum(d.usd.twd);
+              if (r > 20 && r < 50) return r;
+              throw new Error("Invalid jsdelivr rate");
+            });
+          },
+          function () {
+            return fetchWithTimeout("https://api.exchangerate-api.com/v4/latest/USD", 5500).then(function (txt) {
+              var d = JSON.parse(txt);
+              var r = d && d.rates && parseNum(d.rates.TWD);
+              if (r > 20 && r < 50) return r;
+              throw new Error("Invalid exchangerate-api rate");
+            });
+          },
+          function () {
+            return fetchYahooChartViaProxy("TWD=X").then(function (res) {
+              if (res && res.price > 20 && res.price < 50) return res.price;
+              throw new Error("Invalid Yahoo FX");
+            });
+          }
+        ];
+
+        function tryFx(i) {
+          if (i >= fxSources.length) return Promise.resolve(null);
+          return fxSources[i]().catch(function () {
+            return tryFx(i + 1);
+          });
+        }
+        return tryFx(0);
+      }
+
+      /* 4B. Parse Yahoo Finance v8 Chart JSON through multi-proxy cascade */
+      function fetchYahooChartViaProxy(yahooSymbol) {
+        var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?interval=1d&range=5d";
+        return fetchTextWithCorsCascade(url, false).then(function (txt) {
+          var data = JSON.parse(txt);
+          var result = data && data.chart && data.chart.result && data.chart.result[0];
+          var meta = result && result.meta;
+          if (!meta) throw new Error("No meta for " + yahooSymbol);
+
+          var livePx = parseNum(meta.regularMarketPrice);
+          var prevPx = parseNum(meta.previousClose || meta.chartPreviousClose);
+
+          /* Fallback to last valid close in quote indicators if regularMarketPrice is 0 */
+          if (!(livePx > 0) && result.indicators && result.indicators.quote && result.indicators.quote[0]) {
+            var closes = result.indicators.quote[0].close || [];
+            for (var c = closes.length - 1; c >= 0; c--) {
+              if (parseNum(closes[c]) > 0) {
+                livePx = parseNum(closes[c]);
+                break;
+              }
+            }
+          }
+
+          if (livePx > 0) {
+            var isSameAsPrev = prevPx > 0 && Math.abs(livePx - prevPx) < 0.0001;
+            return {
+              price: livePx,
+              source: isSameAsPrev ? "prev" : "live"
+            };
+          }
+          if (prevPx > 0) {
+            return { price: prevPx, source: "prev" };
+          }
+          throw new Error("Zero price for " + yahooSymbol);
+        });
+      }
+
+      /* 4C. TWSE & TPEX Official Daily OpenData Fallback for Taiwan Stocks */
+      function fetchTwseOfficialPrice(cleanSym) {
+        var loadTwse = sessionTwseCache
+          ? Promise.resolve(sessionTwseCache)
+          : fetchTextWithCorsCascade("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", true).then(function (txt) {
+              var arr = JSON.parse(txt);
+              var map = {};
+              if (Array.isArray(arr)) {
+                arr.forEach(function (row) {
+                  var code = String(row.Code || "").trim().toUpperCase();
+                  var closePx = parseNum(row.ClosingPrice);
+                  if (code && closePx > 0) map[code] = closePx;
+                });
+              }
+              if (Object.keys(map).length > 50) sessionTwseCache = map;
+              return map;
+            });
+
+        return loadTwse.then(function (map) {
+          if (map && map[cleanSym] > 0) {
+            return { price: map[cleanSym], source: "prev" };
+          }
+          /* Try TPEX (櫃買中心上櫃股票與債券 ETF) */
+          var loadTpex = sessionTpexCache
+            ? Promise.resolve(sessionTpexCache)
+            : fetchTextWithCorsCascade("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", true).then(function (txt) {
+                var arr = JSON.parse(txt);
+                var map2 = {};
+                if (Array.isArray(arr)) {
+                  arr.forEach(function (row) {
+                    var code = String(row.SecuritiesCompanyCode || row.Code || "").trim().toUpperCase();
+                    var closePx = parseNum(row.Close || row.ClosingPrice);
+                    if (code && closePx > 0) map2[code] = closePx;
+                  });
+                }
+                if (Object.keys(map2).length > 20) sessionTpexCache = map2;
+                return map2;
+              });
+
+          return loadTpex.then(function (map2) {
+            if (map2 && map2[cleanSym] > 0) {
+              return { price: map2[cleanSym], source: "prev" };
+            }
+            return null;
+          });
+        }).catch(function () {
+          return null;
+        });
+      }
+
+      /* 4D. Stooq US Stock CSV Fallback */
+      function fetchStooqUsPrice(cleanSym) {
+        var stooqUrl = "https://stooq.com/q/l/?s=" + encodeURIComponent(cleanSym.toLowerCase() + ".us") + "&f=sd2t2ohlcv&h&e=csv";
+        return fetchTextWithCorsCascade(stooqUrl, false).then(function (csv) {
+          var lines = String(csv || "").trim().split(/\r?\n/);
+          if (lines.length < 2) return null;
+          var cols = lines[1].split(",");
+          /* Symbol,Date,Time,Open,High,Low,Close,Volume */
+          var closePx = parseNum(cols[6]);
+          if (closePx > 0) return { price: closePx, source: "prev" };
+          return null;
+        }).catch(function () {
+          return null;
+        });
+      }
+
+      /* Master Single Stock Quote Resolver */
+      function fetchStockQuoteCascade(symbol, currency) {
+        var clean = String(symbol || "").trim().toUpperCase();
+        var isTaiwan = currency === "TWD" || /^\d{4,6}[A-Z]?$/.test(clean);
+
+        if (isTaiwan) {
+          /* 1. Try Yahoo .TW -> 2. Try Yahoo .TWO (上櫃/債券ETF) -> 3. Try TWSE/TPEX Official OpenData */
+          return fetchYahooChartViaProxy(clean + ".TW")
+            .catch(function () {
+              return fetchYahooChartViaProxy(clean + ".TWO");
+            })
+            .catch(function () {
+              return fetchTwseOfficialPrice(clean);
+            });
+        } else {
+          /* US Stock: 1. Yahoo US -> 2. Stooq US CSV */
+          return fetchYahooChartViaProxy(clean)
+            .catch(function () {
+              return fetchStooqUsPrice(clean);
+            });
+        }
+      }
+
+      function setQuoteStatusBanner(msg, tone) {
+        var textIds = ["quoteStatusOverview", "quoteStatusPortfolio"];
+        var boxIds = ["quoteStatusOverviewBox", "quoteStatusPortBox"];
+        textIds.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = msg;
+        });
+        boxIds.forEach(function (id) {
+          var box = document.getElementById(id);
+          if (!box) return;
+          box.className = "quote-status-bar" + (tone === "ok" ? " ok" : (tone === "warn" ? " warn" : ""));
+        });
+      }
+
+      function syncAllLiveQuotes(isSilentStartup) {
+        if (ui.isFetchingQuotes) return;
+        ui.isFetchingQuotes = true;
+
+        var btn1 = document.getElementById("btnFetchQuotesOverview");
+        var btn2 = document.getElementById("btnFetchQuotesPortfolio");
+        if (btn1) btn1.disabled = true;
+        if (btn2) btn2.disabled = true;
+
+        var eng = getEngine();
+        var holdings = eng.merged.holdingsList || [];
+        setQuoteStatusBanner("⏳ 正在多源連線更新 USD/TWD 匯率與 " + holdings.length + " 檔最新／前日收盤價...", "");
+        if (!isSilentStartup) showToast("正在更新最新匯率與股價...");
+
+        var fxPromise = fetchLiveUsdTwdRate();
+        var stockPromises = holdings.map(function (h) {
+          return fetchStockQuoteCascade(h.symbol, h.currency)
+            .then(function (res) { return { symbol: h.symbol, res: res }; })
+            .catch(function () { return { symbol: h.symbol, res: null }; });
+        });
+
+        Promise.all([fxPromise, Promise.all(stockPromises)]).then(function (results) {
+          ui.isFetchingQuotes = false;
+          if (btn1) btn1.disabled = false;
+          if (btn2) btn2.disabled = false;
+
+          var newFx = results[0];
+          var stockResults = results[1];
+          var td = todayStr();
+          var tm = nowTimeStr();
+          var stamp = td + " " + tm;
+
+          var fxMsg = "";
+          if (newFx && newFx > 0) {
+            state.refFxRate = Number(newFx.toFixed(2));
+            state.fxUpdatedAt = stamp;
+            fxMsg = "匯率 " + state.refFxRate.toFixed(2) + " 已更新";
+          } else {
+            fxMsg = "匯率維持 " + state.refFxRate.toFixed(2);
+          }
+
+          var okList = [];
+          var failList = [];
+          stockResults.forEach(function (item) {
+            if (item.res && item.res.price > 0) {
+              state.marketPrices[item.symbol] = {
+                price: item.res.price,
+                source: item.res.source,
+                updatedAt: stamp
+              };
+              okList.push(item.symbol);
+            } else {
+              failList.push(item.symbol);
+            }
+          });
+
+          if (newFx || okList.length > 0) {
+            saveState();
+            renderAll();
+          }
+
+          if (holdings.length === 0) {
+            setQuoteStatusBanner("✅ " + fxMsg + "（" + tm + "）｜目前無持股庫存", "ok");
+            if (!isSilentStartup) showToast("✓ " + fxMsg);
+          } else if (okList.length > 0 && failList.length === 0) {
+            var fullMsg = "✅ " + fxMsg + "｜全部 " + okList.length + "/" + holdings.length + " 檔報價已同步（" + tm + "）";
+            setQuoteStatusBanner(fullMsg, "ok");
+            if (!isSilentStartup) showToast("✓ 已同步最新匯率與全部 " + okList.length + " 檔報價");
+          } else if (okList.length > 0) {
+            var partMsg = "⚠️ " + fxMsg + "｜已更新 " + okList.length + "/" + holdings.length + " 檔（未取得：" + failList.join("、") + "，可手動輸入）";
+            setQuoteStatusBanner(partMsg, "warn");
+            if (!isSilentStartup) showToast("已更新 " + okList.length + " 檔，部分標的請手動輸入", true);
+          } else {
+            var errMsg = "⚠️ " + fxMsg + "｜外部報價連線受限（可於下方各檔直接輸入最新或前日收盤價按「套用」）";
+            setQuoteStatusBanner(errMsg, "warn");
+            if (!isSilentStartup) showToast("外部報價暫時無法連線，可使用下方手動改價", true);
+          }
+        });
+      }
+
+      /* ========================================================================
+         5. ROBUST NEWTON-RAPHSON + BISECTION XIRR SOLVER
          ======================================================================== */
       function xirrSolve(cashflows) {
         if (!cashflows || cashflows.length < 2) return null;
@@ -1654,7 +2038,6 @@
           }
         }
 
-        /* Bisection fallback on [-0.95, 10.0] */
         var lo = -0.95;
         var hi = 10.0;
         var fLo = npv(lo);
@@ -1677,7 +2060,7 @@
       }
 
       /* ========================================================================
-         5. MEMOIZED CHRONOLOGICAL MULTI-BOX ACCOUNTING ENGINE
+         6. MEMOIZED CHRONOLOGICAL MULTI-BOX ACCOUNTING ENGINE
          ======================================================================== */
       function getEngine() {
         if (cachedEngine && cachedEngineVersion === stateVersion) {
@@ -1706,18 +2089,17 @@
             dividendTwd: 0,
             lendingTwd: 0,
             interestTwd: 0,
-            holdings: {}, /* symbol -> { symbol, name, currency, shares, totalCost, avgCost, boxId, boxName } */
+            holdings: {},
             nav: 10.0,
             units: initStartVal > 0 ? initStartVal / 10.0 : 0,
             navSeries: initStartVal > 0 ? [10.0] : [],
             xirrFlows: initStartVal > 0 ? [{ date: normalizeDate(b.initDate), amount: -initStartVal }] : [],
-            yearlyFlows: {} /* year -> [{ date, amount, startValEstimate }] */
+            yearlyFlows: {}
           };
           boxMap[b.id] = obj;
           boxOrder.push(obj);
         });
 
-        /* Merge all chronological events */
         var events = [];
         state.expenses.forEach(function (e) {
           events.push({ kind: "expense", date: normalizeDate(e.date), order: 2, item: e });
@@ -1772,7 +2154,6 @@
           bx.yearlyFlows[yr].push({ date: dateStr, amount: twdDelta });
         }
 
-        /* Merged fund NAV & XIRR tracker (excludes inter-box transfers) */
         var mergedInitVal = 0;
         var earliestDate = todayStr();
         boxOrder.forEach(function (bx) {
@@ -1808,7 +2189,6 @@
           mergedFund.yearlyFlows[yr].push({ date: dateStr, amount: twdDelta });
         }
 
-        /* Process every event chronologically */
         events.forEach(function (ev) {
           var d = ev.date;
           if (ev.kind === "expense") {
@@ -1856,7 +2236,6 @@
               var twdTrf = curr === "USD" ? amtF * refFx : amtF;
               applyBoxExternalFlow(bx1, d, -twdTrf);
               applyBoxExternalFlow(bx2, d, twdTrf);
-              /* Merged fund does NOT apply external flow because it stays inside the merged box ecosystem */
               if (curr === "USD") {
                 bx1.cashUsd -= amtF;
                 bx2.cashUsd += amtF;
@@ -1950,7 +2329,6 @@
           }
         });
 
-        /* Finalize per-box valuations & metrics */
         var endDate = todayStr();
         var mergedHoldingsMap = {};
         var totalBoxesValTwd = 0;
@@ -1997,8 +2375,7 @@
             weightedFlow += fl.amount * w;
           });
 
-          var startV = initDateStr.slice(0, 4) === yr ? initStartVal : Math.max(0, endVal - netFlow - (endVal - initStartVal - netFlow));
-          /* Use beginning-of-year snapshot if available */
+          var startV = initDateStr.slice(0, 4) === yr ? initStartVal : Math.max(0, endVal - netFlow);
           var prevYr = String(Number(yr) - 1);
           var prevSnaps = state.snapshots.filter(function (s) { return s.date.startsWith(prevYr); });
           if (prevSnaps.length > 0) {
@@ -2167,7 +2544,7 @@
       }
 
       /* ========================================================================
-         6. RENDERING FUNCTIONS
+         7. RENDERING FUNCTIONS
          ======================================================================== */
       function renderAll() {
         var eng = getEngine();
@@ -2184,6 +2561,11 @@
         if (document.activeElement !== fxIn) {
           fxIn.value = eng.refFx.toFixed(2);
         }
+
+        var c1 = document.getElementById("chkAutoSyncOverview");
+        var c2 = document.getElementById("chkAutoSyncPortfolio");
+        if (c1) c1.checked = !!state.autoSyncOnStart;
+        if (c2) c2.checked = !!state.autoSyncOnStart;
 
         var bar = document.getElementById("boxScopeBar");
         var html = '<button type="button" class="box-chip' + (ui.selectedBoxId === "ALL" ? " active" : "") + '" data-scope="ALL">全部合併 (' + eng.boxes.length + '盒)</button>';
@@ -2216,7 +2598,6 @@
           ? "已自動抵銷證券戶之間互轉資金"
           : "僅計算進出此證券戶邊界的本金與內部損益";
 
-        /* Populate Year selector for Modified Dietz */
         var yrSel = document.getElementById("dietzYearSelect");
         var curYr = todayStr().slice(0, 4);
         var yrSet = {};
@@ -2231,7 +2612,10 @@
         if (yrSet[prevYrChoice]) yrSel.value = prevYrChoice;
 
         var selectedYr = yrSel.value || curYr;
-        var initStart = isMerged ? scope.initStartVal : (parseNum(state.boxes.find(function (b) { return b.id === scope.id; }).initCashTwd) + parseNum(state.boxes.find(function (b) { return b.id === scope.id; }).initCashUsd) * eng.refFx);
+        var rawBox = !isMerged ? state.boxes.find(function (b) { return b.id === scope.id; }) : null;
+        var initStart = isMerged
+          ? scope.initStartVal
+          : (rawBox ? parseNum(rawBox.initCashTwd) + parseNum(rawBox.initCashUsd) * eng.refFx : 0);
         var dietzR = eng.computeDietzForYear(selectedYr, initStart, scope.initDate, scope.totalValTwd, scope.yearlyFlows);
 
         document.getElementById("kpiBoxTotal").textContent = fmtTWD(scope.totalValTwd);
@@ -2292,7 +2676,6 @@
           rawPoints.push({ date: normalizeDate(snap.date), value: v });
         });
 
-        /* Always include current live stock market value as today's point */
         var td = todayStr();
         var liveStockVal = Math.round(scope.stockMktTwd);
         var hasToday = false;
@@ -2308,7 +2691,6 @@
 
         rawPoints.sort(function (a, b) { return a.date.localeCompare(b.date); });
 
-        /* Aggregate by Day / Month / Year */
         var grouped = {};
         rawPoints.forEach(function (p) {
           var key = p.date;
@@ -2369,7 +2751,6 @@
         var out = [];
         out.push('<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f766e" stop-opacity="0.28"/><stop offset="100%" stop-color="#0f766e" stop-opacity="0.02"/></linearGradient></defs>');
 
-        /* Horizontal gridlines */
         for (var g = 0; g <= 3; g++) {
           var gv = minV + ((maxV - minV) * g) / 3;
           var gy = getY(gv);
@@ -2392,7 +2773,6 @@
           out.push('<path d="' + pathD + '" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />');
         }
 
-        /* X-axis labels & interactive points */
         var step = Math.max(1, Math.ceil(series.length / 5));
         series.forEach(function (pt, i) {
           var x = getX(i);
@@ -2414,7 +2794,7 @@
         }
 
         box.innerHTML = scope.holdingsList.map(function (h) {
-          var pMeta = state.marketPrices[h.symbol] || { source: "manual" };
+          var pMeta = state.marketPrices[h.symbol] || { source: "manual", updatedAt: "" };
           var srcLabel = pMeta.source === "live" ? "最新報價" : (pMeta.source === "prev" ? "前日收盤" : "手動價");
           var srcCls = pMeta.source === "live" ? "live" : (pMeta.source === "prev" ? "prev" : "");
           return (
@@ -2436,7 +2816,7 @@
         var scope = getActiveScopeData(eng);
         var isMerged = scope.id === "ALL";
         document.getElementById("portHeaderTitle").textContent = isMerged ? "全部合併持股庫存" : scope.name + " 持股庫存";
-        document.getElementById("portHeaderSub").textContent = "共 " + scope.holdingsList.length + " 檔持股 · 紅漲綠跌 · 可直接修改最新或前日收盤價";
+        document.getElementById("portHeaderSub").textContent = "共 " + scope.holdingsList.length + " 檔持股 · 紅漲綠跌 · 支援自動或手動更新";
 
         document.getElementById("portTotalMktVal").textContent = fmtTWD(scope.stockMktTwd);
         var unEl = document.getElementById("portTotalUnrealized");
@@ -2456,9 +2836,10 @@
 
         list.innerHTML = scope.holdingsList.map(function (h) {
           var isUsd = h.currency === "USD";
-          var pMeta = state.marketPrices[h.symbol] || { source: "manual" };
+          var pMeta = state.marketPrices[h.symbol] || { source: "manual", updatedAt: "" };
           var srcLabel = pMeta.source === "live" ? "最新報價" : (pMeta.source === "prev" ? "前日收盤" : "手動價");
           var srcCls = pMeta.source === "live" ? "live" : (pMeta.source === "prev" ? "prev" : "");
+          var timeTag = pMeta.updatedAt ? ' <span class="section-sub">(' + esc(pMeta.updatedAt) + ")</span>" : "";
           var mktStr = isUsd ? fmtUSD(h.mktNative) + " (≈" + fmtTWD(h.mktTwd) + ")" : fmtTWD(h.mktTwd);
           var unStr = isUsd
             ? fmtSignedUSD(h.unrealizedNative) + " / " + fmtSignedTWD(h.unrealizedTwd)
@@ -2472,7 +2853,7 @@
                   '<div style="font-size:15px;font-weight:800;">' +
                     '<span class="stock-badge' + (isUsd ? " usd" : "") + '">' + h.currency + "</span> " +
                     esc(h.symbol) + " " + esc(h.name) + " " +
-                    '<span class="price-src-tag ' + srcCls + '">' + srcLabel + "</span>" +
+                    '<span class="price-src-tag ' + srcCls + '">' + srcLabel + "</span>" + timeTag +
                   "</div>" +
                   '<div class="section-sub" style="margin-top:3px;">持有 <strong>' + h.shares.toLocaleString("zh-TW") + "</strong> 股 · 均價 <strong>" + h.avgCost.toFixed(2) + "</strong></div>" +
                   boxSub +
@@ -2483,7 +2864,7 @@
                 "</div>" +
               "</div>" +
               '<div class="price-edit-row">' +
-                '<span class="section-sub" style="flex:1;">更新現價 / 前日收盤 (' + h.currency + ')</span>' +
+                '<span class="section-sub" style="flex:1;">現價 / 前日收盤 (' + h.currency + ')</span>' +
                 '<input type="number" class="port-px-input tabular" data-sym="' + esc(h.symbol) + '" value="' + h.curPrice + '" step="any" inputmode="decimal" />' +
                 '<button type="button" class="btn btn-sm btn-primary apply-port-px-btn" data-sym="' + esc(h.symbol) + '">套用</button>' +
                 '<button type="button" class="btn btn-sm btn-amber fetch-single-px-btn" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '">抓價</button>' +
@@ -2491,112 +2872,6 @@
             "</div>"
           );
         }).join("");
-      }
-
-      /* ========================================================================
-         7. LIVE / PREVIOUS CLOSE PRICE FETCHER (WITH SAFE TIMEOUT & FALLBACK)
-         ======================================================================== */
-      function fetchSingleYahooQuote(symbol, currency) {
-        var candidates = [];
-        var clean = String(symbol || "").trim().toUpperCase();
-        if (currency === "TWD" || /^\d{4,6}[A-Z]?$/.test(clean)) {
-          candidates.push(clean + ".TW");
-          candidates.push(clean + ".TWO");
-        } else {
-          candidates.push(clean);
-        }
-
-        function tryCandidate(idx) {
-          if (idx >= candidates.length) return Promise.resolve(null);
-          var ticker = candidates[idx];
-          var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker) + "?interval=1d&range=5d";
-          var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-          var timer = setTimeout(function () {
-            if (controller) controller.abort();
-          }, 4800);
-
-          return fetch(url, controller ? { signal: controller.signal } : {})
-            .then(function (res) {
-              clearTimeout(timer);
-              if (!res.ok) throw new Error("HTTP " + res.status);
-              return res.json();
-            })
-            .then(function (data) {
-              var result = data && data.chart && data.chart.result && data.chart.result[0];
-              var meta = result && result.meta;
-              if (!meta) return tryCandidate(idx + 1);
-              var livePx = parseNum(meta.regularMarketPrice);
-              var prevPx = parseNum(meta.previousClose || meta.chartPreviousClose);
-              if (livePx > 0) {
-                return { price: livePx, source: "live" };
-              }
-              if (prevPx > 0) {
-                return { price: prevPx, source: "prev" };
-              }
-              return tryCandidate(idx + 1);
-            })
-            .catch(function () {
-              clearTimeout(timer);
-              return tryCandidate(idx + 1);
-            });
-        }
-
-        return tryCandidate(0);
-      }
-
-      function fetchAllPortfolioQuotes(statusTargetId) {
-        var eng = getEngine();
-        var holdings = eng.merged.holdingsList;
-        if (!holdings || holdings.length === 0) {
-          showToast("目前沒有持股可更新報價", true);
-          return;
-        }
-        var statusEl = document.getElementById(statusTargetId);
-        if (statusEl) statusEl.textContent = "⏳ 正在連線查詢最新與前日收盤價...";
-        showToast("正在抓取最新 / 前日收盤價...");
-
-        var tasks = holdings.map(function (h) {
-          return fetchSingleYahooQuote(h.symbol, h.currency).then(function (res) {
-            return { symbol: h.symbol, res: res };
-          });
-        });
-
-        /* Also attempt USD/TWD FX quote */
-        tasks.push(
-          fetchSingleYahooQuote("TWD=X", "USD").then(function (res) {
-            return { symbol: "__FX__", res: res };
-          })
-        );
-
-        Promise.all(tasks).then(function (results) {
-          var updatedCount = 0;
-          var td = todayStr();
-          results.forEach(function (item) {
-            if (!item.res || !(item.res.price > 0)) return;
-            if (item.symbol === "__FX__") {
-              state.refFxRate = Number(item.res.price.toFixed(2));
-            } else {
-              state.marketPrices[item.symbol] = {
-                price: item.res.price,
-                source: item.res.source,
-                updatedAt: td
-              };
-              updatedCount++;
-            }
-          });
-
-          if (updatedCount > 0) {
-            saveState();
-            renderAll();
-            var msg = "已更新 " + updatedCount + " 檔報價（含最新/前日收盤）";
-            if (statusEl) statusEl.textContent = "✅ " + msg + " (" + td + ")";
-            showToast(msg);
-          } else {
-            var failMsg = "瀏覽器跨網域限制無法自動連線，請在下方欄位直接輸入最新或前日收盤價按「套用」";
-            if (statusEl) statusEl.textContent = "⚠️ " + failMsg;
-            showToast("無法自動連線外部報價，請使用下方手動改價", true);
-          }
-        });
       }
 
       /* ========================================================================
@@ -2636,7 +2911,6 @@
         if (p2) flowTarget.value = p2;
         else if (eng.boxes.length > 1) flowTarget.value = eng.boxes[1].id;
 
-        /* Populate ticker datalist */
         var allSymbols = {};
         Object.keys(BUILTIN_TICKERS).forEach(function (k) { allSymbols[k] = BUILTIN_TICKERS[k]; });
         Object.keys(state.customTickers || {}).forEach(function (k) { allSymbols[k] = state.customTickers[k]; });
@@ -2885,7 +3159,6 @@
             );
           }).join("");
         } else {
-          /* Trade / Dividend / Lending / Interest Ledger */
           var filteredTrd = state.trades.filter(function (t) {
             if (scopeId !== "ALL" && t.boxId !== scopeId) return false;
             return matchDateAndKw(normalizeDate(t.date), [t.symbol, t.name, t.note, getBoxName(t.boxId)]);
@@ -3319,7 +3592,7 @@
          12. EVENT LISTENERS & DELEGATION
          ======================================================================== */
       function bindEvents() {
-        /* Top Reference FX Rate */
+        /* Top Reference FX Rate & Quick Sync */
         document.getElementById("refFxInput").addEventListener("change", function (e) {
           var v = parseNum(e.target.value);
           if (v > 0) {
@@ -3329,6 +3602,31 @@
             showToast("已更新市值參考匯率為 " + v.toFixed(2));
           }
         });
+
+        document.getElementById("btnQuickFxSync").addEventListener("click", function () {
+          showToast("正在抓取最新 USD/TWD 匯率...");
+          fetchLiveUsdTwdRate().then(function (r) {
+            if (r && r > 0) {
+              state.refFxRate = Number(r.toFixed(2));
+              state.fxUpdatedAt = todayStr() + " " + nowTimeStr();
+              saveState();
+              renderAll();
+              showToast("✓ 已更新即時匯率：1 USD = " + state.refFxRate.toFixed(2) + " TWD");
+            } else {
+              showToast("無法取得即時匯率，請手動輸入", true);
+            }
+          });
+        });
+
+        /* Auto-sync startup toggle (synced between Overview & Portfolio) */
+        function handleAutoSyncToggle(e) {
+          state.autoSyncOnStart = !!e.target.checked;
+          saveState(true);
+          renderTopBar(getEngine());
+          showToast(state.autoSyncOnStart ? "已開啟：啟動時自動更新匯率與股價" : "已關閉啟動自動抓價");
+        }
+        document.getElementById("chkAutoSyncOverview").addEventListener("change", handleAutoSyncToggle);
+        document.getElementById("chkAutoSyncPortfolio").addEventListener("change", handleAutoSyncToggle);
 
         /* Box Scope Bar Delegation */
         document.getElementById("boxScopeBar").addEventListener("click", function (e) {
@@ -3435,10 +3733,10 @@
 
         /* Fetch Live / Previous Close Quotes (Overview & Portfolio) */
         document.getElementById("btnFetchQuotesOverview").addEventListener("click", function () {
-          fetchAllPortfolioQuotes("quoteStatusOverview");
+          syncAllLiveQuotes(false);
         });
         document.getElementById("btnFetchQuotesPortfolio").addEventListener("click", function () {
-          fetchAllPortfolioQuotes("portHeaderSub");
+          syncAllLiveQuotes(false);
         });
 
         /* Inline Quick Price Apply on Overview */
@@ -3452,7 +3750,7 @@
             showToast("請輸入大於 0 的有效股價", true);
             return;
           }
-          state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() };
+          state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() + " " + nowTimeStr() };
           saveState();
           renderAll();
           showToast("已更新 " + sym + " 市價為 " + v);
@@ -3469,7 +3767,7 @@
               showToast("請輸入大於 0 的有效股價", true);
               return;
             }
-            state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() };
+            state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() + " " + nowTimeStr() };
             saveState();
             renderAll();
             showToast("已更新 " + sym + " 市價為 " + v);
@@ -3479,17 +3777,28 @@
           if (fetchBtn) {
             var fSym = fetchBtn.getAttribute("data-sym");
             var fCurr = fetchBtn.getAttribute("data-curr");
+            fetchBtn.disabled = true;
             showToast("正在抓取 " + fSym + " 最新/前日收盤價...");
-            fetchSingleYahooQuote(fSym, fCurr).then(function (res) {
-              if (res && res.price > 0) {
-                state.marketPrices[fSym] = { price: res.price, source: res.source, updatedAt: todayStr() };
-                saveState();
-                renderAll();
-                showToast(fSym + " 已更新為 " + res.price + " (" + (res.source === "live" ? "最新報價" : "前日收盤") + ")");
-              } else {
-                showToast("無法自動連線抓取 " + fSym + "，請直接輸入收盤價後按「套用」", true);
-              }
-            });
+            fetchStockQuoteCascade(fSym, fCurr)
+              .then(function (res) {
+                fetchBtn.disabled = false;
+                if (res && res.price > 0) {
+                  state.marketPrices[fSym] = {
+                    price: res.price,
+                    source: res.source,
+                    updatedAt: todayStr() + " " + nowTimeStr()
+                  };
+                  saveState();
+                  renderAll();
+                  showToast("✓ " + fSym + " 已更新為 " + res.price + " (" + (res.source === "live" ? "最新報價" : "前日收盤") + ")");
+                } else {
+                  showToast("無法連線抓取 " + fSym + "，請直接輸入收盤價按「套用」", true);
+                }
+              })
+              .catch(function () {
+                fetchBtn.disabled = false;
+                showToast("無法連線抓取 " + fSym + "，請手動輸入收盤價", true);
+              });
           }
         });
 
@@ -3745,6 +4054,17 @@
             saveState();
             renderAll();
             showToast("✓ 已成功新增股市 / 收益紀錄");
+
+            /* Auto-fetch live quote for newly added stock symbol if missing */
+            if (sym && tt === "buy") {
+              fetchStockQuoteCascade(sym, curr).then(function (res) {
+                if (res && res.price > 0) {
+                  state.marketPrices[sym] = { price: res.price, source: res.source, updatedAt: todayStr() + " " + nowTimeStr() };
+                  saveState();
+                  renderAll();
+                }
+              });
+            }
           } catch (err) {
             showToast("新增失敗：" + err.message, true);
           }
@@ -3825,7 +4145,6 @@
           var reader = new FileReader();
           reader.onload = function (ev) {
             var txt = ev.target.result || "";
-            /* Detect replacement char from Big5 CSV saved by Excel on Windows */
             if (txt.indexOf("\uFFFD") !== -1) {
               var r2 = new FileReader();
               r2.onload = function (ev2) {
@@ -3863,6 +4182,9 @@
           closeModal("importModal");
           renderAll();
           showToast("✓ 已成功批次匯入 " + cnt + " 筆資料");
+          if (target === "trade" && state.autoSyncOnStart) {
+            syncAllLiveQuotes(true);
+          }
         }
 
         document.getElementById("btnConfirmImportAppend").addEventListener("click", function () {
@@ -3966,6 +4288,8 @@
           }
           state = {
             refFxRate: parseNum(state.refFxRate) || 32.5,
+            fxUpdatedAt: state.fxUpdatedAt || "",
+            autoSyncOnStart: state.autoSyncOnStart !== false,
             livingInitCash: liv,
             boxes: newBoxes,
             expenses: [],
@@ -4056,7 +4380,7 @@
       }
 
       /* ========================================================================
-         13. INITIALIZATION BOOTSTRAP
+         13. INITIALIZATION BOOTSTRAP + AUTOMATIC QUOTE & FX SYNC
          ======================================================================== */
       function init() {
         try {
@@ -4069,6 +4393,15 @@
           syncFlowFormVisibility();
           syncTradeFormVisibility();
           renderAll();
+
+          /* Automatically sync live USD/TWD rate and stock prices on startup */
+          if (state.autoSyncOnStart) {
+            setTimeout(function () {
+              syncAllLiveQuotes(true);
+            }, 350);
+          } else {
+            setQuoteStatusBanner("自動抓價已關閉，可隨時點擊「一鍵更新匯率與股價」手動同步", "");
+          }
         } catch (err) {
           showToast("系統初始化異常：" + (err && err.message ? err.message : err), true);
         }
