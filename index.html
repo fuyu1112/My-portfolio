@@ -2,8 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>多帳戶資金盒記帳本 | Multi-Box Fund & Portfolio Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多帳戶資金盒記帳本 V2.2 | Multi-Box Fund & Portfolio Tracker</title>
   <style>
     :root {
       --bg: #f4f6fa;
@@ -674,6 +674,15 @@
       white-space: nowrap;
     }
     .preview-table th { background: #f8fafc; font-weight: 800; }
+    .btn-sm { min-height: 40px; }
+    .anomaly-bar { display:none; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:12px; padding:10px 12px; font-size:12px; line-height:1.55; }
+    .anomaly-bar.show { display:block; }
+    .sample-bar { display:none; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:12px; padding:10px 12px; font-size:12px; line-height:1.55; }
+    .sample-bar.show { display:block; }
+    @media (max-width: 640px) {
+      input, select, textarea { font-size: 16px !important; }
+      .quick-px-input, .port-px-input { font-size: 16px !important; }
+    }
   </style>
 </head>
 <body>
@@ -687,7 +696,7 @@
           <span class="brand-badge">BOX</span>
           <span>多帳戶資金盒記帳本</span>
         </div>
-        <div class="fx-pill" title="啟動時會自動抓取即時匯率，也可手動微調；僅供總市值折算提示，不鎖定實際換匯金額">
+        <div class="fx-pill" title="每日參考匯率，也可手動微調；僅供總市值折算，不鎖定實際換匯金額">
           <span>USD/TWD</span>
           <input type="number" id="refFxInput" step="0.01" min="1" inputmode="decimal" aria-label="USD/TWD 市值參考匯率" />
           <button type="button" id="btnQuickFxSync" style="border:none;background:transparent;cursor:pointer;padding:0 2px;font-size:12px;" title="立即更新匯率">🔄</button>
@@ -699,6 +708,8 @@
     <main class="main-content">
       <!-- ==================== TAB 1: 總覽 (OVERVIEW) ==================== -->
       <section id="panel-overview" class="tab-panel active">
+        <div id="sampleDataBar" class="sample-bar">目前顯示的是範例帳本，數字不是你的真實資產。到「明細設定」可清空並自訂初始帳本，或匯入備份還原。</div>
+        <div id="anomalyBar" class="anomaly-bar" role="alert"></div>
         <!-- Total Wealth Across All Accounts -->
         <div class="card hero-card">
           <div class="hero-label">
@@ -757,7 +768,7 @@
 
           <div class="kpi-grid-3 tabular" style="margin-bottom:8px;">
             <div class="kpi-box">
-              <span class="k-lbl">模擬單位淨值</span>
+              <span class="k-lbl">模擬單位淨值（參考）</span>
               <span id="kpiNav" class="k-val">10.000</span>
               <span id="kpiMddNote" class="k-note">MDD 0.00%</span>
             </div>
@@ -794,8 +805,8 @@
         <div class="card">
           <div class="section-header">
             <div>
-              <div class="section-title">股市市值變化折線圖</div>
-              <div class="section-sub">支援日 / 月 / 年切換與歷史快照修改</div>
+              <div class="section-title">證券盒總市值變化折線圖</div>
+              <div class="section-sub">快照為現金＋持股總市值；支援日 / 月 / 年切換與歷史快照修改</div>
             </div>
             <div class="seg-tabs" style="width:132px;padding:2px;">
               <button type="button" class="seg-btn chart-gran-btn" data-gran="day" style="min-height:28px;font-size:11px;">日</button>
@@ -810,7 +821,7 @@
           </div>
 
           <div class="chart-wrap">
-            <svg id="marketChartSvg" class="chart-svg" viewBox="0 0 460 185" preserveAspectRatio="none"></svg>
+            <svg id="marketChartSvg" class="chart-svg" viewBox="0 0 460 185" preserveAspectRatio="none" role="img" aria-label="證券盒總市值變化折線圖"></svg>
           </div>
 
           <div class="form-row-2" style="margin-top:10px;">
@@ -823,8 +834,8 @@
         <div class="card">
           <div class="section-header">
             <div>
-              <div class="section-title">即時匯率與最新 / 前日收盤價</div>
-              <div class="section-sub">多源備援連線（證交所/櫃買/Yahoo/Stooq）</div>
+              <div class="section-title">參考匯率與最新 / 收盤價</div>
+              <div class="section-sub">批次優先、多源備援（證交所 MIS／櫃買／Yahoo／Stooq），並標示來源與行情日期</div>
             </div>
             <button type="button" id="btnFetchQuotesOverview" class="btn btn-emerald btn-sm">🔄 一鍵更新匯率與股價</button>
           </div>
@@ -856,7 +867,7 @@
 
           <div id="quoteStatusPortBox" class="quote-status-bar">
             <div class="quote-status-top">
-              <span id="quoteStatusPortfolio">支援台股上市/上櫃、美股即時價與前日收盤價</span>
+              <span id="quoteStatusPortfolio">支援台股上市/上櫃/債券 ETF、美股最新或收盤價</span>
               <label class="auto-toggle-lbl">
                 <input type="checkbox" id="chkAutoSyncPortfolio" checked />
                 <span>啟動自動抓價</span>
@@ -991,7 +1002,7 @@
             <div id="flowFxDualGroup" style="display:none;background:#fffbeb;border:1px solid #fde68a;padding:10px;border-radius:12px;margin-bottom:10px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                 <span style="font-size:12px;font-weight:800;color:#92400e;">實際換匯雙幣金額 (不影響本金)</span>
-                <button type="button" id="btnFillFxByRef" class="btn btn-amber btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px;">依參考匯率試算</button>
+                <button type="button" id="btnFillFxByRef" class="btn btn-amber btn-sm" style="min-height:40px;padding:2px 8px;font-size:11px;">依參考匯率試算</button>
               </div>
               <div class="form-row-2">
                 <div class="form-group" style="margin-bottom:4px;">
@@ -1143,12 +1154,12 @@
           <div class="section-header">
             <div>
               <div class="section-title">批次匯入資料 &amp; 備份還原</div>
-              <div class="section-sub">支援 CSV 範本匯入、Excel 貼上、JSON 完整備份</div>
+              <div class="section-sub">支援 CSV 範本匯入、Excel 複製貼上（不直接讀 .xlsx）、JSON 完整備份</div>
             </div>
           </div>
 
           <div class="kpi-grid-2" style="margin-bottom:8px;">
-            <button type="button" id="btnOpenImportModal" class="btn btn-emerald">📥 批次匯入 CSV / Excel</button>
+            <button type="button" id="btnOpenImportModal" class="btn btn-emerald">📥 批次匯入 CSV / Excel 貼上</button>
             <button type="button" id="btnOpenSetupModal" class="btn btn-amber">🆕 清空並重新建帳</button>
             <button type="button" id="btnExportJson" class="btn">📤 匯出 JSON 備份</button>
             <button type="button" id="btnTriggerImportJson" class="btn">📂 匯入 JSON 還原</button>
@@ -1212,7 +1223,7 @@
       <div class="section-header">
         <div>
           <div class="section-title">管理與修改歷史市值快照</div>
-          <div class="section-sub">調整各日期證券盒持股市值（折合台幣）</div>
+          <div class="section-sub">調整各日期證券盒總市值（現金＋持股，折合台幣）</div>
         </div>
         <button type="button" class="btn btn-sm modal-close-btn" data-modal="snapshotModal">✕</button>
       </div>
@@ -1225,7 +1236,7 @@
     <div class="modal-card">
       <div class="section-header">
         <div>
-          <div class="section-title">批次匯入 CSV / Excel 資料</div>
+          <div class="section-title">批次匯入 CSV / Excel 貼上 資料</div>
           <div class="section-sub">下載標準範本填寫，或直接從 Excel 複製貼上</div>
         </div>
         <button type="button" class="btn btn-sm modal-close-btn" data-modal="importModal">✕</button>
@@ -1252,9 +1263,9 @@
       <div class="form-group">
         <label class="form-label">
           <span>3. 上傳 CSV 檔或直接貼上表格內容</span>
-          <button type="button" id="btnPickCsvFile" class="btn btn-amber btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px;">選擇 CSV 檔案</button>
+          <button type="button" id="btnPickCsvFile" class="btn btn-amber btn-sm" style="min-height:40px;padding:2px 8px;font-size:11px;">選擇 CSV 檔案</button>
         </label>
-        <input type="file" id="csvFileInput" accept=".csv,.txt,text/csv" style="display:none;" />
+        <input type="file" id="csvFileInput" accept=".csv,.txt,.tsv,text/csv,text/tab-separated-values" style="display:none;" />
         <textarea id="importRawText" class="form-control" rows="5" style="min-height:110px;font-size:12px;" placeholder="可直接在此貼上 Excel 複製的儲存格內容（含標題列），或點擊上方選擇 CSV 檔案..."></textarea>
       </div>
 
@@ -1341,6 +1352,10 @@
           <input type="number" id="boxInitCashUsdInput" class="form-control tabular" inputmode="decimal" value="0" />
         </div>
       </div>
+      <div class="form-group">
+        <label class="form-label" for="boxInitStockInput">期初持股市值 (TWD，若期初已有股票)</label>
+        <input type="number" id="boxInitStockInput" class="form-control tabular" step="any" min="0" inputmode="decimal" value="0" />
+      </div>
       <div class="form-row-2" style="margin-top:12px;">
         <button type="button" class="btn modal-close-btn" data-modal="boxModal">取消</button>
         <button type="button" id="btnSaveBoxModal" class="btn btn-primary">儲存證券戶</button>
@@ -1372,8 +1387,12 @@
         try {
           if (typeof window !== "undefined" && window.localStorage) {
             window.localStorage.setItem(key, val);
+            return true;
           }
-        } catch (e) {}
+          return false;
+        } catch (e) {
+          return false;
+        }
       }
 
       function parseNum(v) {
@@ -1381,11 +1400,60 @@
         if (v === null || v === undefined) return 0;
         var s = String(v)
           .replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 65248); })
-          .replace(/[，,$\sNTUSntus]/g, "")
+          .replace(/[，,\s]/g, "")
+          .replace(/^(NT\$|US\$|\$)/i, "")
           .trim();
-        if (!s || s === "-" || s === ".") return 0;
+        if (!s || s === "-" || s === "." || /^n\/?a$/i.test(s)) return 0;
+        var neg = false;
+        if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+        if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s)) return 0;
         var n = parseFloat(s);
-        return Number.isFinite(n) ? n : 0;
+        if (!Number.isFinite(n)) return 0;
+        return neg ? -Math.abs(n) : n;
+      }
+
+      function isValidDateStr(s) {
+        var m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return false;
+        var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+      }
+
+      function cssEscapeValue(v) {
+        if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(String(v));
+        return String(v).replace(/["\\\[\]]/g, "\\$&");
+      }
+
+      function findByData(root, cls, attr, val) {
+        if (!root) return null;
+        var nodes = root.querySelectorAll("." + cls);
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].getAttribute(attr) === String(val)) return nodes[i];
+        }
+        return null;
+      }
+
+      function normalizeSymbolInput(sym) {
+        return String(sym || "").trim().toUpperCase().replace(/\.(TW|TWO)$/, "");
+      }
+
+      function priceKey(currency, sym) {
+        return (currency === "USD" ? "USD" : "TWD") + ":" + normalizeSymbolInput(sym);
+      }
+
+      function getPriceMeta(currency, sym) {
+        if (!state || !state.marketPrices) return null;
+        return state.marketPrices[priceKey(currency, sym)] || state.marketPrices[normalizeSymbolInput(sym)] || null;
+      }
+
+      function quoteMetaLabel(meta, missing) {
+        if (missing) return "缺價（以均價估）";
+        if (!meta) return "手動價";
+        var kind = meta.kind || meta.source || "manual";
+        var label = kind === "live" ? "最新報價" : (kind === "close" ? "收盤價" : (kind === "prev" ? "官方/前日收盤" : "手動價"));
+        if (meta.provider) label += " · " + meta.provider;
+        var when = meta.quoteDate ? (meta.quoteDate + (meta.quoteTime ? " " + meta.quoteTime : "")) : (meta.updatedAt || "");
+        return when ? label + " (" + when + ")" : label;
       }
 
       function fmtTWD(n) {
@@ -1451,13 +1519,34 @@
       }
 
       function normalizeDate(raw) {
-        if (!raw) return todayStr();
+        if (raw === null || raw === undefined || String(raw).trim() === "") return todayStr();
         var s = String(raw).trim().replace(/\//g, "-");
         var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
         if (m) {
-          return m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+          var out = m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+          return isValidDateStr(out) ? out : "";
         }
-        return todayStr();
+        if (/^\d+(\.\d+)?$/.test(s)) {
+          var serial = parseNum(s);
+          if (serial > 20000 && serial < 90000) {
+            var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+            var out2 = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+            return isValidDateStr(out2) ? out2 : "";
+          }
+        }
+        return "";
+      }
+
+      function validateRecordDate(dateStr, boxId) {
+        if (!isValidDateStr(dateStr)) return "日期格式不正確，請選擇有效日期";
+        if (dateStr > todayStr()) return "日期不能是未來日期；未來紀錄不會計入目前餘額";
+        if (boxId && state && Array.isArray(state.boxes)) {
+          var bx = state.boxes.find(function (b) { return b.id === boxId; });
+          if (bx && isValidDateStr(bx.initDate) && dateStr < bx.initDate) {
+            return "日期早於此證券盒起算日 " + bx.initDate + "，請確認起算日或紀錄日期";
+          }
+        }
+        return "";
       }
 
       var toastTimer = null;
@@ -1491,8 +1580,8 @@
         "2382": { name: "廣達", currency: "TWD" },
         "3008": { name: "大立光", currency: "TWD" },
         "2603": { name: "長榮", currency: "TWD" },
-        "6488": { name: "環球晶", currency: "TWD" },
-        "8299": { name: "群聯", currency: "TWD" },
+        "6488": { name: "環球晶", currency: "TWD", market: "TPEX" },
+        "8299": { name: "群聯", currency: "TWD", market: "TPEX" },
         "0050": { name: "元大台灣50", currency: "TWD" },
         "0056": { name: "元大高股息", currency: "TWD" },
         "00878": { name: "國泰永續高股息", currency: "TWD" },
@@ -1500,9 +1589,9 @@
         "00929": { name: "復華台灣科技優息", currency: "TWD" },
         "006208": { name: "富邦台50", currency: "TWD" },
         "00713": { name: "元大台灣高息低波", currency: "TWD" },
-        "00679B": { name: "元大美債20年", currency: "TWD" },
-        "00687B": { name: "國泰20年美債", currency: "TWD" },
-        "00937B": { name: "群益ESG投等債20+", currency: "TWD" },
+        "00679B": { name: "元大美債20年", currency: "TWD", market: "TPEX" },
+        "00687B": { name: "國泰20年美債", currency: "TWD", market: "TPEX" },
+        "00937B": { name: "群益ESG投等債20+", currency: "TWD", market: "TPEX" },
         "NVDA": { name: "輝達 NVIDIA", currency: "USD" },
         "AAPL": { name: "蘋果 Apple", currency: "USD" },
         "MSFT": { name: "微軟 Microsoft", currency: "USD" },
@@ -1524,6 +1613,11 @@
          ======================================================================== */
       function createDefaultState() {
         return {
+          schemaVersion: 2,
+          isSampleData: true,
+          lastBackupAt: "",
+          lastQuoteSyncAt: "",
+          tickerMarkets: {},
           refFxRate: 32.5,
           fxUpdatedAt: "",
           autoSyncOnStart: true,
@@ -1535,7 +1629,8 @@
               initDate: "2026-01-01",
               initPrincipal: 4200000,
               initCashTwd: 4200000,
-              initCashUsd: 0
+              initCashUsd: 0,
+              initStockValueTwd: 0
             },
             {
               id: "box_cathay",
@@ -1543,7 +1638,8 @@
               initDate: "2026-01-01",
               initPrincipal: 1775718,
               initCashTwd: 1775718,
-              initCashUsd: 0
+              initCashUsd: 0,
+              initStockValueTwd: 0
             }
           ],
           expenses: [
@@ -1570,17 +1666,17 @@
             { id: "trd_9", date: "2026-11-21", tradeType: "interest", boxId: "box_fubon", currency: "TWD", symbol: "", name: "", shares: 0, price: 0, fee: 0, incomeAmount: 4280, note: "證券交割戶活存利息" }
           ],
           marketPrices: {
-            "2330": { price: 1085, source: "prev", updatedAt: "2026-12-18" },
-            "0050": { price: 198.5, source: "prev", updatedAt: "2026-12-18" },
-            "NVDA": { price: 138.4, source: "prev", updatedAt: "2026-12-18" },
-            "VOO": { price: 552.0, source: "prev", updatedAt: "2026-12-18" }
+            "TWD:2330": { price: 1085, source: "prev", kind: "prev", provider: "範例", quoteDate: "2026-12-18", updatedAt: "2026-12-18" },
+            "TWD:0050": { price: 198.5, source: "prev", kind: "prev", provider: "範例", quoteDate: "2026-12-18", updatedAt: "2026-12-18" },
+            "USD:NVDA": { price: 138.4, source: "prev", kind: "prev", provider: "範例", quoteDate: "2026-12-18", updatedAt: "2026-12-18" },
+            "USD:VOO": { price: 552.0, source: "prev", kind: "prev", provider: "範例", quoteDate: "2026-12-18", updatedAt: "2026-12-18" }
           },
           snapshots: [
-            { id: "snp_1", date: "2026-01-31", values: { box_fubon: 4320000, box_cathay: 0 } },
-            { id: "snp_2", date: "2026-03-31", values: { box_fubon: 4780000, box_cathay: 1690000 } },
-            { id: "snp_3", date: "2026-06-30", values: { box_fubon: 5450000, box_cathay: 2180000 } },
-            { id: "snp_4", date: "2026-09-30", values: { box_fubon: 5620000, box_cathay: 2510000 } },
-            { id: "snp_5", date: "2026-12-18", values: { box_fubon: 6219000, box_cathay: 2065352 } }
+            { id: "snp_1", kind: "total", date: "2026-01-31", values: { box_fubon: 4320000, box_cathay: 0 } },
+            { id: "snp_2", kind: "total", date: "2026-03-31", values: { box_fubon: 4780000, box_cathay: 1690000 } },
+            { id: "snp_3", kind: "total", date: "2026-06-30", values: { box_fubon: 5450000, box_cathay: 2180000 } },
+            { id: "snp_4", kind: "total", date: "2026-09-30", values: { box_fubon: 5620000, box_cathay: 2510000 } },
+            { id: "snp_5", kind: "total", date: "2026-12-18", values: { box_fubon: 6219000, box_cathay: 2065352 } }
           ],
           customTickers: {}
         };
@@ -1596,32 +1692,172 @@
         ledgerLimit: 40,
         editingCtx: null,
         parsedImportRows: [],
-        isFetchingQuotes: false
+        isFetchingQuotes: false,
+        quoteToken: 0,
+        storageWarned: false,
+        loadWarning: "",
+        lastQuoteErrors: {}
       };
 
       var stateVersion = 1;
       var cachedEngine = null;
       var cachedEngineVersion = -1;
 
+      function sanitizeText(v, maxLen) {
+        return String(v === null || v === undefined ? "" : v).slice(0, maxLen || 300);
+      }
+
+      function normalizeState(input) {
+        if (!input || typeof input !== "object" || !Array.isArray(input.boxes) || input.boxes.length === 0) {
+          throw new Error("缺少證券盒資料");
+        }
+        var usedIds = {};
+        function safeId(v, prefix) {
+          var id = sanitizeText(v, 80).trim();
+          if (!id || usedIds[id]) id = uid(prefix || "id");
+          usedIds[id] = true;
+          return id;
+        }
+        function safeDate(v) {
+          var d = normalizeDate(v);
+          return isValidDateStr(d) ? d : todayStr();
+        }
+        var boxes = input.boxes.slice(0, 50).map(function (b) {
+          b = b && typeof b === "object" ? b : {};
+          var cashTwd = parseNum(b.initCashTwd);
+          var cashUsd = parseNum(b.initCashUsd);
+          var stockVal = Math.max(0, parseNum(b.initStockValueTwd));
+          var principal = parseNum(b.initPrincipal);
+          return {
+            id: safeId(b.id, "box"),
+            name: sanitizeText(b.name, 80).trim() || "未命名證券盒",
+            initDate: safeDate(b.initDate),
+            initPrincipal: principal,
+            initCashTwd: cashTwd,
+            initCashUsd: cashUsd,
+            initStockValueTwd: stockVal
+          };
+        });
+        var boxIds = {};
+        boxes.forEach(function (b) { boxIds[b.id] = true; });
+        var flowTypes = ["box_in", "box_out", "box_transfer", "fx_twd_to_usd", "fx_usd_to_twd", "living_in"];
+        var tradeTypes = ["buy", "sell", "dividend", "lending", "interest"];
+        function arr(v) { return Array.isArray(v) ? v : []; }
+        var expenses = arr(input.expenses).slice(0, 20000).map(function (e) {
+          e = e && typeof e === "object" ? e : {};
+          return {
+            id: safeId(e.id, "exp"), date: safeDate(e.date),
+            category: sanitizeText(e.category, 40) || "其他",
+            accountId: sanitizeText(e.accountId, 80) || "living",
+            amount: parseNum(e.amount), note: sanitizeText(e.note, 500)
+          };
+        });
+        var flows = arr(input.flows).slice(0, 20000).map(function (f) {
+          f = f && typeof f === "object" ? f : {};
+          return {
+            id: safeId(f.id, "flw"), date: safeDate(f.date),
+            flowType: flowTypes.indexOf(f.flowType) !== -1 ? f.flowType : "box_in",
+            boxId: sanitizeText(f.boxId, 80),
+            targetBoxId: sanitizeText(f.targetBoxId, 80),
+            currency: f.currency === "USD" ? "USD" : "TWD",
+            amount: parseNum(f.amount), twdPrincipal: parseNum(f.twdPrincipal),
+            fxOut: parseNum(f.fxOut), fxIn: parseNum(f.fxIn),
+            fxRate: parseNum(f.fxRate) || 0, note: sanitizeText(f.note, 500)
+          };
+        });
+        var trades = arr(input.trades).slice(0, 20000).map(function (tr) {
+          tr = tr && typeof tr === "object" ? tr : {};
+          var sym = normalizeSymbolInput(tr.symbol);
+          return {
+            id: safeId(tr.id, "trd"), date: safeDate(tr.date),
+            tradeType: tradeTypes.indexOf(tr.tradeType) !== -1 ? tr.tradeType : "buy",
+            boxId: sanitizeText(tr.boxId, 80),
+            currency: tr.currency === "USD" ? "USD" : "TWD",
+            symbol: sym, name: sanitizeText(tr.name, 80),
+            shares: parseNum(tr.shares), price: parseNum(tr.price), fee: parseNum(tr.fee),
+            incomeAmount: parseNum(tr.incomeAmount), fxRate: parseNum(tr.fxRate) || 0,
+            note: sanitizeText(tr.note, 500)
+          };
+        });
+        var snapshots = arr(input.snapshots).slice(0, 2000).map(function (s) {
+          s = s && typeof s === "object" ? s : {};
+          var values = {};
+          var stockValues = {};
+          if (s.values && typeof s.values === "object") {
+            Object.keys(s.values).forEach(function (k) { values[sanitizeText(k, 80)] = parseNum(s.values[k]); });
+          }
+          if (s.stockValues && typeof s.stockValues === "object") {
+            Object.keys(s.stockValues).forEach(function (k) { stockValues[sanitizeText(k, 80)] = parseNum(s.stockValues[k]); });
+          }
+          return { id: safeId(s.id, "snp"), kind: s.kind === "total" ? "total" : "legacy", date: safeDate(s.date), values: values, stockValues: stockValues };
+        });
+        var marketPrices = {};
+        if (input.marketPrices && typeof input.marketPrices === "object") {
+          Object.keys(input.marketPrices).slice(0, 1000).forEach(function (k) {
+            var v = input.marketPrices[k];
+            if (v && typeof v === "object" && parseNum(v.price) > 0) {
+              marketPrices[sanitizeText(k, 40)] = {
+                price: parseNum(v.price),
+                source: ["live", "close", "prev", "manual"].indexOf(v.source) !== -1 ? v.source : "manual",
+                kind: ["live", "close", "prev", "manual"].indexOf(v.kind || v.source) !== -1 ? (v.kind || v.source) : "manual",
+                provider: sanitizeText(v.provider, 40),
+                quoteDate: isValidDateStr(v.quoteDate) ? v.quoteDate : "",
+                quoteTime: sanitizeText(v.quoteTime, 20),
+                updatedAt: sanitizeText(v.updatedAt, 40),
+                locked: !!v.locked
+              };
+            }
+          });
+        }
+        var customTickers = {};
+        if (input.customTickers && typeof input.customTickers === "object") {
+          Object.keys(input.customTickers).slice(0, 1000).forEach(function (k) {
+            var v = input.customTickers[k];
+            var sym = normalizeSymbolInput(k);
+            if (sym && v && typeof v === "object") {
+              customTickers[sym] = {
+                name: sanitizeText(v.name, 80),
+                currency: v.currency === "USD" ? "USD" : "TWD",
+                market: ["TWSE", "TPEX", "US"].indexOf(v.market) !== -1 ? v.market : ""
+              };
+            }
+          });
+        }
+        var tickerMarkets = {};
+        if (input.tickerMarkets && typeof input.tickerMarkets === "object") {
+          Object.keys(input.tickerMarkets).slice(0, 1000).forEach(function (k) {
+            if (["TWSE", "TPEX", "US"].indexOf(input.tickerMarkets[k]) !== -1) {
+              tickerMarkets[normalizeSymbolInput(k)] = input.tickerMarkets[k];
+            }
+          });
+        }
+        var fx = parseNum(input.refFxRate);
+        return {
+          schemaVersion: 2,
+          isSampleData: !!input.isSampleData,
+          lastBackupAt: sanitizeText(input.lastBackupAt, 40),
+          lastQuoteSyncAt: sanitizeText(input.lastQuoteSyncAt, 40),
+          tickerMarkets: tickerMarkets,
+          refFxRate: fx > 10 && fx < 60 ? fx : 32.5,
+          fxUpdatedAt: sanitizeText(input.fxUpdatedAt, 40),
+          fxQuoteDate: isValidDateStr(input.fxQuoteDate) ? input.fxQuoteDate : "",
+          autoSyncOnStart: typeof input.autoSyncOnStart === "boolean" ? input.autoSyncOnStart : true,
+          livingInitCash: parseNum(input.livingInitCash),
+          boxes: boxes, expenses: expenses, flows: flows, trades: trades,
+          snapshots: snapshots, marketPrices: marketPrices, customTickers: customTickers
+        };
+      }
+
       function loadState() {
         var raw = storageGet(STORAGE_KEY);
         if (raw) {
           try {
-            var parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.boxes) && parsed.boxes.length > 0) {
-              state = parsed;
-              state.expenses = Array.isArray(state.expenses) ? state.expenses : [];
-              state.flows = Array.isArray(state.flows) ? state.flows : [];
-              state.trades = Array.isArray(state.trades) ? state.trades : [];
-              state.snapshots = Array.isArray(state.snapshots) ? state.snapshots : [];
-              state.marketPrices = state.marketPrices || {};
-              state.customTickers = state.customTickers || {};
-              state.refFxRate = parseNum(state.refFxRate) || 32.5;
-              state.livingInitCash = parseNum(state.livingInitCash);
-              if (typeof state.autoSyncOnStart !== "boolean") state.autoSyncOnStart = true;
-              return;
-            }
-          } catch (e) {}
+            state = normalizeState(JSON.parse(raw));
+            return;
+          } catch (e) {
+            try { storageSet(STORAGE_KEY + "_corrupt_backup_" + Date.now(), raw); } catch (e2) {}
+            ui.loadWarning = "原帳本資料格式損壞，已先保留一份隔離備份，並載入範例帳本。請勿直接覆蓋，請先匯入 JSON 備份還原。";
+          }
         }
         state = createDefaultState();
         saveState(true);
@@ -1629,23 +1865,42 @@
 
       function saveState(skipBump) {
         if (!skipBump) stateVersion++;
-        storageSet(STORAGE_KEY, JSON.stringify(state));
+        var ok = storageSet(STORAGE_KEY, JSON.stringify(state));
+        if (!ok && !ui.storageWarned) {
+          ui.storageWarned = true;
+          setTimeout(function () {
+            showToast("⚠️ 資料無法寫入瀏覽器儲存空間，關閉後可能消失，請立即匯出 JSON 備份", true);
+          }, 50);
+        }
+        return ok;
       }
 
       function lookupTicker(sym) {
-        var key = String(sym || "").trim().toUpperCase();
+        var key = normalizeSymbolInput(sym);
         if (!key) return null;
-        if (state.customTickers && state.customTickers[key]) return state.customTickers[key];
-        if (BUILTIN_TICKERS[key]) return BUILTIN_TICKERS[key];
-        return null;
+        var base = BUILTIN_TICKERS[key] || (state.customTickers && state.customTickers[key]) || null;
+        if (!base) return null;
+        var out = { name: base.name, currency: base.currency, market: base.market || "" };
+        if (state.tickerMarkets && state.tickerMarkets[key]) out.market = state.tickerMarkets[key];
+        return out;
       }
 
-      function rememberCustomTicker(sym, name, currency) {
-        var key = String(sym || "").trim().toUpperCase();
+      function rememberCustomTicker(sym, name, currency, market) {
+        var key = normalizeSymbolInput(sym);
         var nm = String(name || "").trim();
-        if (!key || !nm) return;
+        if (!key) return;
+        if (market && ["TWSE", "TPEX", "US"].indexOf(market) !== -1) {
+          if (!state.tickerMarkets) state.tickerMarkets = {};
+          state.tickerMarkets[key] = market;
+        }
+        if (BUILTIN_TICKERS[key] || !nm) return;
         if (!state.customTickers) state.customTickers = {};
-        state.customTickers[key] = { name: nm, currency: currency === "USD" ? "USD" : "TWD" };
+        var prev = state.customTickers[key] || {};
+        state.customTickers[key] = {
+          name: nm,
+          currency: currency === "USD" ? "USD" : "TWD",
+          market: market || prev.market || ""
+        };
       }
 
       function getBoxName(boxId) {
@@ -1657,10 +1912,31 @@
       }
 
       /* ========================================================================
-         4. MULTI-SOURCE CORS-FRIENDLY EXCHANGE RATE & STOCK PRICE CASCADE
+         4. BATCH-FIRST MULTI-SOURCE QUOTE ENGINE (V2.2)
+         台股: 證交所 MIS 批次 -> Yahoo 正確後綴 -> TWSE/TPEX 官方收盤
+         美股: Stooq 批次 -> Yahoo 補缺
+         匯率: 每日參考匯率 (er-api -> jsDelivr -> pages.dev)
+         公開 CORS 代理只作備援，並有熔斷、併發上限與完整逾時保護。
          ======================================================================== */
-      var sessionTwseCache = null; /* { sym -> price } */
-      var sessionTpexCache = null; /* { sym -> price } */
+      var sessionOfficialCache = {}; /* market -> { promise, map, date } */
+      var proxyHealth = {}; /* name -> { fails, cooldownUntil } */
+
+      function quoteError(message, status, provider) {
+        var e = new Error(message || "報價連線失敗");
+        if (status) e.status = status;
+        if (provider) e.provider = provider;
+        return e;
+      }
+
+      function describeQuoteError(err) {
+        if (!err) return "未知錯誤";
+        if (err.name === "AbortError") return "連線逾時";
+        if (err.status === 429) return "來源限流 (429)";
+        if (err.status) return "HTTP " + err.status;
+        var msg = String(err.message || err);
+        if (/failed to fetch|network|load failed/i.test(msg)) return "網路/CORS 被擋";
+        return msg.slice(0, 80);
+      }
 
       function fetchWithTimeout(url, timeoutMs) {
         var ms = timeoutMs || 6500;
@@ -1668,218 +1944,493 @@
         var timer = setTimeout(function () {
           if (controller) controller.abort();
         }, ms);
-        return fetch(url, controller ? { signal: controller.signal, cache: "no-store" } : { cache: "no-store" })
-          .then(function (res) {
+        var opts = { cache: "no-store" };
+        if (controller) opts.signal = controller.signal;
+        return fetch(url, opts).then(function (res) {
+          return res.text().then(function (txt) {
             clearTimeout(timer);
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            return res.text();
-          })
-          .catch(function (err) {
-            clearTimeout(timer);
-            throw err;
+            if (!res.ok) throw quoteError("HTTP " + res.status, res.status);
+            if (!txt || !String(txt).trim()) throw quoteError("來源回傳空白");
+            return txt;
           });
+        }).catch(function (err) {
+          clearTimeout(timer);
+          throw err;
+        });
       }
 
-      /* Try direct fetch first (if allowDirect), then cascade through multiple CORS proxies */
-      function fetchTextWithCorsCascade(targetUrl, allowDirect) {
-        var strategies = [];
-        if (allowDirect) {
-          strategies.push(function () {
-            return fetchWithTimeout(targetUrl, 5500);
-          });
+      function proxyAllowed(name) {
+        var h = proxyHealth[name];
+        return !h || !h.cooldownUntil || h.cooldownUntil < Date.now();
+      }
+      function proxySucceeded(name) {
+        proxyHealth[name] = { fails: 0, cooldownUntil: 0 };
+      }
+      function proxyFailed(name, err) {
+        var h = proxyHealth[name] || { fails: 0, cooldownUntil: 0 };
+        var status = err && err.status;
+        if (!status || status === 429 || status >= 500 || (err && err.name === "AbortError")) {
+          h.fails += 1;
+          if (h.fails >= 2) h.cooldownUntil = Date.now() + 90000;
         }
-        strategies.push(function () {
-          return fetchWithTimeout("https://corsproxy.io/?" + encodeURIComponent(targetUrl), 6500);
-        });
-        strategies.push(function () {
-          return fetchWithTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(targetUrl), 7000)
-            .then(function (txt) {
-              var obj = JSON.parse(txt);
-              if (obj && typeof obj.contents === "string" && obj.contents.length > 0) return obj.contents;
-              throw new Error("Empty allorigins wrapper");
-            });
-        });
-        strategies.push(function () {
-          return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(targetUrl), 7000);
+        proxyHealth[name] = h;
+      }
+
+      function fetchTextWithCorsCascade(targetUrl, options) {
+        var opts = options || {};
+        var strategies = [];
+        if (opts.allowDirect) {
+          strategies.push({ name: "direct", run: function () { return fetchWithTimeout(targetUrl, opts.directTimeout || 3500); } });
+        }
+        var proxies = [
+          {
+            name: "codetabs",
+            run: function () {
+              return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6500);
+            }
+          },
+          {
+            name: "allorigins-raw",
+            run: function () {
+              return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6500);
+            }
+          },
+          {
+            name: "allorigins-get",
+            run: function () {
+              return fetchWithTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 7000)
+                .then(function (txt) {
+                  var obj = JSON.parse(txt);
+                  var code = obj && obj.status ? parseNum(obj.status.http_code) : 0;
+                  if (code >= 400) throw quoteError("上游 HTTP " + code, code);
+                  if (obj && typeof obj.contents === "string" && obj.contents.trim()) return obj.contents;
+                  throw quoteError("AllOrigins 回傳空白");
+                });
+            }
+          },
+          {
+            name: "corsproxy",
+            run: function () {
+              return fetchWithTimeout("https://corsproxy.io/?url=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6000);
+            }
+          }
+        ];
+        proxies.forEach(function (px) {
+          if (opts.onlyProxies && opts.onlyProxies.indexOf(px.name) === -1) return;
+          strategies.push(px);
         });
 
+        var errors = [];
         function runStep(idx) {
-          if (idx >= strategies.length) return Promise.reject(new Error("All CORS routes failed"));
-          return strategies[idx]().catch(function () {
+          if (idx >= strategies.length) {
+            var last = errors[errors.length - 1];
+            throw quoteError("所有連線路徑失敗" + (last ? "（" + describeQuoteError(last) + "）" : ""), last && last.status);
+          }
+          var step = strategies[idx];
+          if (step.name !== "direct" && !proxyAllowed(step.name)) return runStep(idx + 1);
+          return step.run().then(function (txt) {
+            if (step.name !== "direct") proxySucceeded(step.name);
+            return txt;
+          }).catch(function (err) {
+            if (step.name !== "direct") proxyFailed(step.name, err);
+            errors.push(err);
             return runStep(idx + 1);
           });
         }
         return runStep(0);
       }
 
-      /* 4A. Fetch Live USD/TWD Exchange Rate (CORS-native APIs + Proxy Fallback) */
+      function runPool(items, limit, worker, onDone) {
+        var idx = 0;
+        var active = 0;
+        var results = new Array(items.length);
+        return new Promise(function (resolve) {
+          if (items.length === 0) { resolve(results); return; }
+          function launch() {
+            while (active < limit && idx < items.length) {
+              (function (cur) {
+                active++;
+                Promise.resolve().then(function () { return worker(items[cur], cur); })
+                  .then(function (r) { results[cur] = r; if (onDone) onDone(r, items[cur]); })
+                  .catch(function (err) { results[cur] = { error: err }; if (onDone) onDone(results[cur], items[cur]); })
+                  .then(function () {
+                    active--;
+                    if (idx >= items.length && active === 0) resolve(results);
+                    else launch();
+                  });
+              })(idx++);
+            }
+          }
+          launch();
+        });
+      }
+
+      function parseRocOrIsoDate(raw) {
+        var s = String(raw || "").trim().replace(/[\/-]/g, "");
+        if (/^\d{8}$/.test(s)) {
+          var iso = s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
+          return isValidDateStr(iso) ? iso : "";
+        }
+        if (/^\d{7}$/.test(s)) {
+          var roc = String(Number(s.slice(0, 3)) + 1911) + "-" + s.slice(3, 5) + "-" + s.slice(5, 7);
+          return isValidDateStr(roc) ? roc : "";
+        }
+        var d = normalizeDate(raw);
+        return isValidDateStr(d) ? d : "";
+      }
+
+      function marketForHolding(h) {
+        var sym = normalizeSymbolInput(h.symbol);
+        if (h.currency === "USD") return "US";
+        if (state.tickerMarkets && state.tickerMarkets[sym]) return state.tickerMarkets[sym];
+        var info = lookupTicker(sym);
+        if (info && info.market) return info.market;
+        return "";
+      }
+
+      function yahooSymbolFor(sym, currency, market) {
+        var clean = normalizeSymbolInput(sym);
+        if (currency === "USD") return clean.replace(/\./g, "-").replace(/\//g, "-");
+        return clean + (market === "TPEX" ? ".TWO" : ".TW");
+      }
+
+      /* ---- USD/TWD daily reference rate ---- */
       function fetchLiveUsdTwdRate() {
-        var fxSources = [
-          function () {
-            return fetchWithTimeout("https://open.er-api.com/v6/latest/USD", 5500).then(function (txt) {
-              var d = JSON.parse(txt);
-              var r = d && d.rates && parseNum(d.rates.TWD);
-              if (r > 20 && r < 50) return r;
-              throw new Error("Invalid er-api rate");
-            });
+        var sources = [
+          {
+            provider: "ExchangeRate-API",
+            run: function () {
+              return fetchWithTimeout("https://open.er-api.com/v6/latest/USD", 5500).then(function (txt) {
+                var d = JSON.parse(txt);
+                var r = d && d.rates ? parseNum(d.rates.TWD) : 0;
+                if (!d || d.result !== "success" || d.base_code !== "USD" || !(r > 20 && r < 50)) throw quoteError("匯率資料不正確");
+                var date = d.time_last_update_utc ? new Date(d.time_last_update_utc) : null;
+                return { rate: r, provider: "ExchangeRate-API", quoteDate: date && !isNaN(date) ? date.toISOString().slice(0, 10) : "" };
+              });
+            }
           },
-          function () {
-            return fetchWithTimeout("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", 5500).then(function (txt) {
-              var d = JSON.parse(txt);
-              var r = d && d.usd && parseNum(d.usd.twd);
-              if (r > 20 && r < 50) return r;
-              throw new Error("Invalid jsdelivr rate");
-            });
+          {
+            provider: "Currency-API",
+            run: function () {
+              return fetchWithTimeout("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", 5500).then(function (txt) {
+                var d = JSON.parse(txt);
+                var r = d && d.usd ? parseNum(d.usd.twd) : 0;
+                if (!(r > 20 && r < 50)) throw quoteError("匯率資料不正確");
+                return { rate: r, provider: "Currency-API", quoteDate: isValidDateStr(d.date) ? d.date : "" };
+              });
+            }
           },
-          function () {
-            return fetchWithTimeout("https://api.exchangerate-api.com/v4/latest/USD", 5500).then(function (txt) {
-              var d = JSON.parse(txt);
-              var r = d && d.rates && parseNum(d.rates.TWD);
-              if (r > 20 && r < 50) return r;
-              throw new Error("Invalid exchangerate-api rate");
-            });
-          },
-          function () {
-            return fetchYahooChartViaProxy("TWD=X").then(function (res) {
-              if (res && res.price > 20 && res.price < 50) return res.price;
-              throw new Error("Invalid Yahoo FX");
-            });
+          {
+            provider: "Currency-API (備援)",
+            run: function () {
+              return fetchWithTimeout("https://latest.currency-api.pages.dev/v1/currencies/usd.json", 5500).then(function (txt) {
+                var d = JSON.parse(txt);
+                var r = d && d.usd ? parseNum(d.usd.twd) : 0;
+                if (!(r > 20 && r < 50)) throw quoteError("匯率資料不正確");
+                return { rate: r, provider: "Currency-API (備援)", quoteDate: isValidDateStr(d.date) ? d.date : "" };
+              });
+            }
           }
         ];
-
         function tryFx(i) {
-          if (i >= fxSources.length) return Promise.resolve(null);
-          return fxSources[i]().catch(function () {
-            return tryFx(i + 1);
-          });
+          if (i >= sources.length) return Promise.resolve(null);
+          return sources[i].run().catch(function () { return tryFx(i + 1); });
         }
         return tryFx(0);
       }
 
-      /* 4B. Parse Yahoo Finance v8 Chart JSON through multi-proxy cascade */
-      function fetchYahooChartViaProxy(yahooSymbol) {
-        var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?interval=1d&range=5d";
-        return fetchTextWithCorsCascade(url, false).then(function (txt) {
-          var data = JSON.parse(txt);
-          var result = data && data.chart && data.chart.result && data.chart.result[0];
-          var meta = result && result.meta;
-          if (!meta) throw new Error("No meta for " + yahooSymbol);
-
-          var livePx = parseNum(meta.regularMarketPrice);
-          var prevPx = parseNum(meta.previousClose || meta.chartPreviousClose);
-
-          /* Fallback to last valid close in quote indicators if regularMarketPrice is 0 */
-          if (!(livePx > 0) && result.indicators && result.indicators.quote && result.indicators.quote[0]) {
-            var closes = result.indicators.quote[0].close || [];
-            for (var c = closes.length - 1; c >= 0; c--) {
-              if (parseNum(closes[c]) > 0) {
-                livePx = parseNum(closes[c]);
-                break;
-              }
-            }
+      /* ---- Yahoo chart (single symbol, validated) ---- */
+      function parseYahooChart(txt, expectedSymbol, expectedCurrency) {
+        var data = JSON.parse(txt);
+        var chart = data && data.chart;
+        if (!chart || chart.error) throw quoteError("Yahoo 查無此代號");
+        var result = chart.result && chart.result[0];
+        var meta = result && result.meta;
+        if (!meta) throw quoteError("Yahoo 回傳缺少行情");
+        if (expectedCurrency && meta.currency && meta.currency !== expectedCurrency) throw quoteError("Yahoo 幣別不符");
+        var price = parseNum(meta.regularMarketPrice);
+        if (!(price > 0) && result.indicators && result.indicators.quote && result.indicators.quote[0]) {
+          var closes = result.indicators.quote[0].close || [];
+          for (var i = closes.length - 1; i >= 0; i--) {
+            if (parseNum(closes[i]) > 0) { price = parseNum(closes[i]); break; }
           }
+        }
+        if (!(price > 0)) throw quoteError("Yahoo 價格為空");
+        var quoteDate = "";
+        var quoteTime = "";
+        if (parseNum(meta.regularMarketTime) > 0) {
+          try {
+            var dt = new Date(parseNum(meta.regularMarketTime) * 1000);
+            var tz = meta.exchangeTimezoneName || "Asia/Taipei";
+            var parts = new Intl.DateTimeFormat("en-CA", {
+              timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit", hour12: false
+            }).formatToParts(dt);
+            var bag = {};
+            parts.forEach(function (pt) { bag[pt.type] = pt.value; });
+            quoteDate = bag.year + "-" + bag.month + "-" + bag.day;
+            quoteTime = bag.hour + ":" + bag.minute;
+          } catch (e) {}
+        }
+        var stateName = String(meta.marketState || "").toUpperCase();
+        var kind = (stateName === "REGULAR" || stateName === "PRE" || stateName === "POST") ? "live" : "close";
+        return {
+          price: price, source: kind, kind: kind, provider: "Yahoo",
+          quoteDate: quoteDate, quoteTime: quoteTime,
+          market: expectedCurrency === "TWD" ? (String(expectedSymbol).indexOf(".TWO") !== -1 ? "TPEX" : "TWSE") : "US"
+        };
+      }
 
-          if (livePx > 0) {
-            var isSameAsPrev = prevPx > 0 && Math.abs(livePx - prevPx) < 0.0001;
-            return {
-              price: livePx,
-              source: isSameAsPrev ? "prev" : "live"
+      function fetchYahooChartViaProxy(yahooSymbol, expectedCurrency) {
+        var path = "/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?interval=1d&range=5d";
+        return fetchTextWithCorsCascade("https://query2.finance.yahoo.com" + path, { proxyTimeout: 6000 })
+          .then(function (txt) { return parseYahooChart(txt, yahooSymbol, expectedCurrency); })
+          .catch(function (firstErr) {
+            if (firstErr && firstErr.status === 404) throw firstErr;
+            return fetchTextWithCorsCascade("https://query1.finance.yahoo.com" + path, {
+              proxyTimeout: 6000, onlyProxies: ["codetabs", "allorigins-raw"]
+            }).then(function (txt) { return parseYahooChart(txt, yahooSymbol, expectedCurrency); });
+          });
+      }
+
+      /* ---- Taiwan MIS batch ---- */
+      function parseMisResponse(txt, holdings) {
+        var data = JSON.parse(txt);
+        if (!data || String(data.rtcode) !== "0000" || !Array.isArray(data.msgArray)) {
+          throw quoteError("證交所 MIS 回傳異常");
+        }
+        var byCodeEx = {};
+        data.msgArray.forEach(function (row) {
+          if (row && row.c) byCodeEx[String(row.c).toUpperCase() + "|" + String(row.ex || "").toLowerCase()] = row;
+        });
+        var out = {};
+        holdings.forEach(function (h) {
+          var sym = normalizeSymbolInput(h.symbol);
+          var known = marketForHolding(h);
+          var row = null;
+          if (known === "TWSE") row = byCodeEx[sym + "|tse"];
+          else if (known === "TPEX") row = byCodeEx[sym + "|otc"];
+          else row = byCodeEx[sym + "|tse"] || byCodeEx[sym + "|otc"];
+          if (!row) return;
+          var market = String(row.ex || "").toLowerCase() === "otc" ? "TPEX" : "TWSE";
+          var price = parseNum(row.z);
+          var kind = "live";
+          if (!(price > 0)) price = parseNum(row.pz);
+          if (!(price > 0)) { price = parseNum(row.y); kind = "prev"; }
+          if (!(price > 0)) return;
+          out[priceKey(h.currency, sym)] = {
+            symbol: sym, currency: h.currency, price: price,
+            source: kind, kind: kind, provider: "證交所 MIS", market: market,
+            quoteDate: parseRocOrIsoDate(row.d),
+            quoteTime: String(row.t || "").slice(0, 5)
+          };
+        });
+        return out;
+      }
+
+      function fetchTaiwanMisBatch(holdings) {
+        if (!holdings.length) return Promise.resolve({});
+        var parts = [];
+        holdings.forEach(function (h) {
+          var sym = normalizeSymbolInput(h.symbol);
+          var known = marketForHolding(h);
+          if (known === "TWSE") parts.push("tse_" + sym + ".tw");
+          else if (known === "TPEX") parts.push("otc_" + sym + ".tw");
+          else { parts.push("tse_" + sym + ".tw"); parts.push("otc_" + sym + ".tw"); }
+        });
+        var url = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" +
+          encodeURIComponent(parts.join("|")) + "&json=1&delay=0";
+        return fetchTextWithCorsCascade(url, { allowDirect: true, directTimeout: 3000, proxyTimeout: 6500 })
+          .then(function (txt) { return parseMisResponse(txt, holdings); });
+      }
+
+      /* ---- TWSE / TPEX official daily close (independent, deduped) ---- */
+      function parseOfficialRows(txt, market, needed) {
+        var arr = JSON.parse(txt);
+        if (!Array.isArray(arr) || arr.length === 0) throw quoteError("官方行情檔為空");
+        var map = {};
+        var fileDate = "";
+        arr.forEach(function (row) {
+          if (!row) return;
+          var code = String(row.Code || row.SecuritiesCompanyCode || "").trim().toUpperCase();
+          if (!code || (needed && !needed[code])) return;
+          var px = parseNum(row.ClosingPrice || row.Close || row.Closing_Price);
+          var d = parseRocOrIsoDate(row.Date || row.date);
+          if (d && d > fileDate) fileDate = d;
+          if (px > 0) {
+            map[code] = {
+              price: px, source: "prev", kind: "prev",
+              provider: market === "TPEX" ? "櫃買中心官方收盤" : "證交所官方收盤",
+              market: market, quoteDate: d, quoteTime: ""
             };
           }
-          if (prevPx > 0) {
-            return { price: prevPx, source: "prev" };
-          }
-          throw new Error("Zero price for " + yahooSymbol);
         });
+        return { map: map, date: fileDate };
       }
 
-      /* 4C. TWSE & TPEX Official Daily OpenData Fallback for Taiwan Stocks */
-      function fetchTwseOfficialPrice(cleanSym) {
-        var loadTwse = sessionTwseCache
-          ? Promise.resolve(sessionTwseCache)
-          : fetchTextWithCorsCascade("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", true).then(function (txt) {
-              var arr = JSON.parse(txt);
-              var map = {};
-              if (Array.isArray(arr)) {
-                arr.forEach(function (row) {
-                  var code = String(row.Code || "").trim().toUpperCase();
-                  var closePx = parseNum(row.ClosingPrice);
-                  if (code && closePx > 0) map[code] = closePx;
-                });
-              }
-              if (Object.keys(map).length > 50) sessionTwseCache = map;
-              return map;
-            });
-
-        return loadTwse.then(function (map) {
-          if (map && map[cleanSym] > 0) {
-            return { price: map[cleanSym], source: "prev" };
-          }
-          /* Try TPEX (櫃買中心上櫃股票與債券 ETF) */
-          var loadTpex = sessionTpexCache
-            ? Promise.resolve(sessionTpexCache)
-            : fetchTextWithCorsCascade("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", true).then(function (txt) {
-                var arr = JSON.parse(txt);
-                var map2 = {};
-                if (Array.isArray(arr)) {
-                  arr.forEach(function (row) {
-                    var code = String(row.SecuritiesCompanyCode || row.Code || "").trim().toUpperCase();
-                    var closePx = parseNum(row.Close || row.ClosingPrice);
-                    if (code && closePx > 0) map2[code] = closePx;
-                  });
-                }
-                if (Object.keys(map2).length > 20) sessionTpexCache = map2;
-                return map2;
-              });
-
-          return loadTpex.then(function (map2) {
-            if (map2 && map2[cleanSym] > 0) {
-              return { price: map2[cleanSym], source: "prev" };
-            }
-            return null;
+      function loadOfficialMarket(market, needed) {
+        var cached = sessionOfficialCache[market];
+        if (cached && cached.promise) return cached.promise;
+        var url = market === "TPEX"
+          ? "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+          : "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL";
+        var promise = fetchTextWithCorsCascade(url, { allowDirect: true, directTimeout: 4000, proxyTimeout: 8000 })
+          .then(function (txt) { return parseOfficialRows(txt, market, needed); })
+          .catch(function (err) {
+            delete sessionOfficialCache[market];
+            throw err;
           });
-        }).catch(function () {
-          return null;
+        sessionOfficialCache[market] = { promise: promise };
+        return promise;
+      }
+
+      function fetchOfficialTaiwanPrices(holdings) {
+        if (!holdings.length) return Promise.resolve({});
+        var needed = {};
+        var markets = {};
+        holdings.forEach(function (h) {
+          needed[normalizeSymbolInput(h.symbol)] = true;
+          var m = marketForHolding(h);
+          if (m === "TWSE" || m === "TPEX") markets[m] = true;
+          else { markets.TWSE = true; markets.TPEX = true; }
+        });
+        var jobs = Object.keys(markets).map(function (market) {
+          return loadOfficialMarket(market, needed)
+            .then(function (r) { return { market: market, map: r.map }; })
+            .catch(function (err) { return { market: market, map: {}, error: err }; });
+        });
+        return Promise.all(jobs).then(function (parts) {
+          var out = {};
+          holdings.forEach(function (h) {
+            var sym = normalizeSymbolInput(h.symbol);
+            var known = marketForHolding(h);
+            parts.forEach(function (part) {
+              if (out[priceKey(h.currency, sym)]) return;
+              if (known && part.market !== known) return;
+              if (part.map[sym]) {
+                var r = part.map[sym];
+                out[priceKey(h.currency, sym)] = {
+                  symbol: sym, currency: h.currency, price: r.price, source: r.source, kind: r.kind,
+                  provider: r.provider, market: r.market, quoteDate: r.quoteDate, quoteTime: ""
+                };
+              }
+            });
+          });
+          return out;
         });
       }
 
-      /* 4D. Stooq US Stock CSV Fallback */
-      function fetchStooqUsPrice(cleanSym) {
-        var stooqUrl = "https://stooq.com/q/l/?s=" + encodeURIComponent(cleanSym.toLowerCase() + ".us") + "&f=sd2t2ohlcv&h&e=csv";
-        return fetchTextWithCorsCascade(stooqUrl, false).then(function (csv) {
-          var lines = String(csv || "").trim().split(/\r?\n/);
-          if (lines.length < 2) return null;
-          var cols = lines[1].split(",");
-          /* Symbol,Date,Time,Open,High,Low,Close,Volume */
-          var closePx = parseNum(cols[6]);
-          if (closePx > 0) return { price: closePx, source: "prev" };
-          return null;
-        }).catch(function () {
-          return null;
+      /* ---- Stooq US batch ---- */
+      function parseStooqCsv(csv, holdings) {
+        var text = String(csv || "").trim();
+        if (/^</.test(text)) throw quoteError("Stooq 回傳驗證頁");
+        var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); });
+        if (lines.length < 2) throw quoteError("Stooq 無資料");
+        var header = lines[0].split(",").map(function (x) { return x.trim().toLowerCase(); });
+        var iSym = header.indexOf("symbol");
+        var iDate = header.indexOf("date");
+        var iTime = header.indexOf("time");
+        var iClose = header.indexOf("close");
+        if (iSym === -1 || iClose === -1) throw quoteError("Stooq 格式異常");
+        var byStooq = {};
+        holdings.forEach(function (h) {
+          byStooq[yahooSymbolFor(h.symbol, "USD").toLowerCase()] = h;
         });
+        var out = {};
+        lines.slice(1).forEach(function (line) {
+          var cols = line.split(",");
+          var rawSym = String(cols[iSym] || "").trim().toLowerCase().replace(/\.us$/, "");
+          var h = byStooq[rawSym];
+          if (!h) return;
+          var px = parseNum(cols[iClose]);
+          if (!(px > 0)) return;
+          var d = iDate !== -1 ? parseRocOrIsoDate(cols[iDate]) : "";
+          var kind = d && d === todayStr() ? "live" : "prev";
+          out[priceKey(h.currency, h.symbol)] = {
+            symbol: normalizeSymbolInput(h.symbol), currency: h.currency, price: px,
+            source: kind, kind: kind, provider: "Stooq", market: "US",
+            quoteDate: d, quoteTime: iTime !== -1 ? String(cols[iTime] || "").slice(0, 5) : ""
+          };
+        });
+        return out;
       }
 
-      /* Master Single Stock Quote Resolver */
-      function fetchStockQuoteCascade(symbol, currency) {
-        var clean = String(symbol || "").trim().toUpperCase();
-        var isTaiwan = currency === "TWD" || /^\d{4,6}[A-Z]?$/.test(clean);
+      function fetchStooqBatch(holdings) {
+        if (!holdings.length) return Promise.resolve({});
+        var syms = holdings.map(function (h) {
+          return yahooSymbolFor(h.symbol, "USD").toLowerCase() + ".us";
+        }).join(",");
+        var url = "https://stooq.com/q/l/?s=" + encodeURIComponent(syms) + "&f=sd2t2ohlcv&h&e=csv";
+        return fetchTextWithCorsCascade(url, { proxyTimeout: 6500 })
+          .then(function (txt) { return parseStooqCsv(txt, holdings); });
+      }
 
-        if (isTaiwan) {
-          /* 1. Try Yahoo .TW -> 2. Try Yahoo .TWO (上櫃/債券ETF) -> 3. Try TWSE/TPEX Official OpenData */
-          return fetchYahooChartViaProxy(clean + ".TW")
-            .catch(function () {
-              return fetchYahooChartViaProxy(clean + ".TWO");
-            })
-            .catch(function () {
-              return fetchTwseOfficialPrice(clean);
-            });
-        } else {
-          /* US Stock: 1. Yahoo US -> 2. Stooq US CSV */
-          return fetchYahooChartViaProxy(clean)
-            .catch(function () {
-              return fetchStooqUsPrice(clean);
-            });
+      function applyQuoteResult(h, res, stamp) {
+        if (!res || !(parseNum(res.price) > 0)) return false;
+        var key = priceKey(h.currency, h.symbol);
+        var prev = getPriceMeta(h.currency, h.symbol);
+        if (prev && parseNum(prev.price) > 0 && prev.source !== "manual") {
+          var ratio = res.price / parseNum(prev.price);
+          if (ratio > 1.8 || ratio < 0.45) {
+            ui.lastQuoteErrors[key] = "新價與前次報價差異過大，已保留原價";
+            return false;
+          }
         }
+        state.marketPrices[key] = {
+          price: parseNum(res.price),
+          source: res.kind || res.source || "live",
+          kind: res.kind || res.source || "live",
+          provider: res.provider || "",
+          quoteDate: res.quoteDate || "",
+          quoteTime: res.quoteTime || "",
+          updatedAt: stamp,
+          locked: false
+        };
+        if (res.market) rememberCustomTicker(h.symbol, h.name, h.currency, res.market);
+        delete ui.lastQuoteErrors[key];
+        return true;
+      }
+
+      function fetchStockQuoteCascade(symbol, currency) {
+        var sym = normalizeSymbolInput(symbol);
+        var h = { symbol: sym, currency: currency === "USD" ? "USD" : "TWD", name: sym };
+        var key = priceKey(h.currency, sym);
+        var steps = h.currency === "TWD"
+          ? [
+              function () { return fetchTaiwanMisBatch([h]); },
+              function () {
+                var market = marketForHolding(h);
+                if (market) return fetchYahooChartViaProxy(yahooSymbolFor(sym, "TWD", market), "TWD")
+                  .then(function (r) { var o = {}; o[key] = r; return o; });
+                return fetchYahooChartViaProxy(sym + ".TW", "TWD")
+                  .catch(function () { return fetchYahooChartViaProxy(sym + ".TWO", "TWD"); })
+                  .then(function (r) { var o = {}; o[key] = r; return o; });
+              },
+              function () { return fetchOfficialTaiwanPrices([h]); }
+            ]
+          : [
+              function () { return fetchStooqBatch([h]); },
+              function () {
+                return fetchYahooChartViaProxy(yahooSymbolFor(sym, "USD"), "USD")
+                  .then(function (r) { var o = {}; o[key] = r; return o; });
+              }
+            ];
+        var errors = [];
+        function run(i) {
+          if (i >= steps.length) {
+            ui.lastQuoteErrors[key] = errors.map(describeQuoteError).join("；");
+            return Promise.resolve(null);
+          }
+          return steps[i]().then(function (map) {
+            if (map && map[key] && parseNum(map[key].price) > 0) return map[key];
+            errors.push(quoteError("來源查無此代號"));
+            return run(i + 1);
+          }).catch(function (err) {
+            errors.push(err);
+            return run(i + 1);
+          });
+        }
+        return run(0);
       }
 
       function setQuoteStatusBanner(msg, tone) {
@@ -1897,84 +2448,152 @@
       }
 
       function syncAllLiveQuotes(isSilentStartup) {
-        if (ui.isFetchingQuotes) return;
+        if (ui.quotePromise) return ui.quotePromise;
+        if (isSilentStartup && state.lastQuoteSyncAt) {
+          var last = new Date(String(state.lastQuoteSyncAt).replace(" ", "T")).getTime();
+          if (Number.isFinite(last) && Date.now() - last < 90000) return Promise.resolve();
+        }
+        var stateRef = state;
+        var token = ++ui.quoteToken;
         ui.isFetchingQuotes = true;
-
         var btn1 = document.getElementById("btnFetchQuotesOverview");
         var btn2 = document.getElementById("btnFetchQuotesPortfolio");
         if (btn1) btn1.disabled = true;
         if (btn2) btn2.disabled = true;
 
         var eng = getEngine();
-        var holdings = eng.merged.holdingsList || [];
-        setQuoteStatusBanner("⏳ 正在多源連線更新 USD/TWD 匯率與 " + holdings.length + " 檔最新／前日收盤價...", "");
-        if (!isSilentStartup) showToast("正在更新最新匯率與股價...");
-
-        var fxPromise = fetchLiveUsdTwdRate();
-        var stockPromises = holdings.map(function (h) {
-          return fetchStockQuoteCascade(h.symbol, h.currency)
-            .then(function (res) { return { symbol: h.symbol, res: res }; })
-            .catch(function () { return { symbol: h.symbol, res: null }; });
-        });
-
-        Promise.all([fxPromise, Promise.all(stockPromises)]).then(function (results) {
-          ui.isFetchingQuotes = false;
-          if (btn1) btn1.disabled = false;
-          if (btn2) btn2.disabled = false;
-
-          var newFx = results[0];
-          var stockResults = results[1];
-          var td = todayStr();
-          var tm = nowTimeStr();
-          var stamp = td + " " + tm;
-
-          var fxMsg = "";
-          if (newFx && newFx > 0) {
-            state.refFxRate = Number(newFx.toFixed(2));
-            state.fxUpdatedAt = stamp;
-            fxMsg = "匯率 " + state.refFxRate.toFixed(2) + " 已更新";
-          } else {
-            fxMsg = "匯率維持 " + state.refFxRate.toFixed(2);
+        var allHoldings = (eng.merged.holdingsList || []).slice();
+        var stamp = todayStr() + " " + nowTimeStr();
+        var skippedManual = [];
+        var holdings = allHoldings.filter(function (h) {
+          var meta = getPriceMeta(h.currency, h.symbol);
+          if (isSilentStartup && meta && (meta.locked || meta.source === "manual") &&
+              String(meta.updatedAt || "").slice(0, 10) === todayStr()) {
+            skippedManual.push(h.symbol);
+            return false;
           }
+          return true;
+        });
+        var twHoldings = holdings.filter(function (h) { return h.currency !== "USD"; });
+        var usHoldings = holdings.filter(function (h) { return h.currency === "USD"; });
+        var done = {};
+        var errors = {};
+        var fxMsg = "匯率維持 " + parseNum(state.refFxRate).toFixed(2);
+        var fxDone = false;
 
-          var okList = [];
-          var failList = [];
-          stockResults.forEach(function (item) {
-            if (item.res && item.res.price > 0) {
-              state.marketPrices[item.symbol] = {
-                price: item.res.price,
-                source: item.res.source,
-                updatedAt: stamp
-              };
-              okList.push(item.symbol);
-            } else {
-              failList.push(item.symbol);
-            }
+        function stillCurrent() { return state === stateRef && ui.quoteToken === token; }
+        function applyMap(map) {
+          if (!stillCurrent() || !map) return;
+          Object.keys(map).forEach(function (k) {
+            var h = holdings.find(function (x) { return priceKey(x.currency, x.symbol) === k; });
+            if (h && applyQuoteResult(h, map[k], stamp)) done[k] = true;
           });
+          saveState();
+          renderAll();
+          progress();
+        }
+        function progress() {
+          var n = Object.keys(done).length;
+          setQuoteStatusBanner("⏳ 更新中：" + n + "/" + holdings.length + " 檔已取得" +
+            (fxDone ? "｜" + fxMsg : "｜匯率更新中") + "（批次優先，失敗自動換來源）", "");
+        }
+        function missing(list) {
+          return list.filter(function (h) { return !done[priceKey(h.currency, h.symbol)]; });
+        }
 
-          if (newFx || okList.length > 0) {
+        setQuoteStatusBanner("⏳ 正在批次更新參考匯率與 " + holdings.length + " 檔報價...", "");
+        if (!isSilentStartup) showToast("正在更新匯率與股價（批次優先）...");
+
+        var skipFx = isSilentStartup && state.fxQuoteDate === todayStr();
+        var fxPromise = skipFx ? Promise.resolve(null) : fetchLiveUsdTwdRate().then(function (fx) {
+          fxDone = true;
+          if (fx && fx.rate > 0 && stillCurrent()) {
+            state.refFxRate = Number(fx.rate.toFixed(4));
+            state.fxUpdatedAt = stamp;
+            state.fxQuoteDate = fx.quoteDate || todayStr();
+            fxMsg = "參考匯率 " + state.refFxRate.toFixed(2) + (state.fxQuoteDate ? "（" + state.fxQuoteDate + "）" : "");
             saveState();
             renderAll();
+          } else if (skipFx) {
+            fxMsg = "參考匯率 " + parseNum(state.refFxRate).toFixed(2) + "（今日已更新）";
           }
+          progress();
+          return fx;
+        }).catch(function () { fxDone = true; progress(); return null; });
 
+        var batchJobs = [
+          fetchTaiwanMisBatch(twHoldings).then(applyMap).catch(function (err) {
+            twHoldings.forEach(function (h) { errors[priceKey(h.currency, h.symbol)] = "MIS " + describeQuoteError(err); });
+          }),
+          fetchStooqBatch(usHoldings).then(applyMap).catch(function (err) {
+            usHoldings.forEach(function (h) { errors[priceKey(h.currency, h.symbol)] = "Stooq " + describeQuoteError(err); });
+          })
+        ];
+
+        ui.quotePromise = Promise.all([fxPromise].concat(batchJobs)).then(function () {
+          var rest = missing(holdings);
+          return runPool(rest, 2, function (h) {
+            var market = marketForHolding(h);
+            var ySym = yahooSymbolFor(h.symbol, h.currency, market);
+            return fetchYahooChartViaProxy(ySym, h.currency)
+              .catch(function (err) {
+                if (h.currency === "TWD" && !market) {
+                  return fetchYahooChartViaProxy(normalizeSymbolInput(h.symbol) + ".TWO", "TWD");
+                }
+                throw err;
+              })
+              .then(function (res) {
+                var map = {};
+                map[priceKey(h.currency, h.symbol)] = res;
+                return map;
+              })
+              .catch(function (err) {
+                errors[priceKey(h.currency, h.symbol)] = "Yahoo " + describeQuoteError(err);
+                return {};
+              });
+          }, function (map) { applyMap(map); });
+        }).then(function () {
+          var restTw = missing(twHoldings);
+          if (!restTw.length) return null;
+          return fetchOfficialTaiwanPrices(restTw).then(applyMap).catch(function (err) {
+            restTw.forEach(function (h) { errors[priceKey(h.currency, h.symbol)] = "官方收盤 " + describeQuoteError(err); });
+          });
+        }).then(function () {
+          if (!stillCurrent()) return;
+          var okCount = Object.keys(done).length;
+          var failHoldings = missing(holdings);
+          state.lastQuoteSyncAt = stamp;
+          ui.lastQuoteErrors = errors;
+          saveState();
+          renderAll();
+          var skipNote = skippedManual.length ? "｜保留今日手動價 " + skippedManual.join("、") : "";
           if (holdings.length === 0) {
-            setQuoteStatusBanner("✅ " + fxMsg + "（" + tm + "）｜目前無持股庫存", "ok");
+            setQuoteStatusBanner("✅ " + fxMsg + skipNote + "｜目前無需更新的持股", "ok");
             if (!isSilentStartup) showToast("✓ " + fxMsg);
-          } else if (okList.length > 0 && failList.length === 0) {
-            var fullMsg = "✅ " + fxMsg + "｜全部 " + okList.length + "/" + holdings.length + " 檔報價已同步（" + tm + "）";
-            setQuoteStatusBanner(fullMsg, "ok");
-            if (!isSilentStartup) showToast("✓ 已同步最新匯率與全部 " + okList.length + " 檔報價");
-          } else if (okList.length > 0) {
-            var partMsg = "⚠️ " + fxMsg + "｜已更新 " + okList.length + "/" + holdings.length + " 檔（未取得：" + failList.join("、") + "，可手動輸入）";
-            setQuoteStatusBanner(partMsg, "warn");
-            if (!isSilentStartup) showToast("已更新 " + okList.length + " 檔，部分標的請手動輸入", true);
+          } else if (failHoldings.length === 0) {
+            setQuoteStatusBanner("✅ " + fxMsg + "｜全部 " + okCount + "/" + holdings.length + " 檔已同步（" + nowTimeStr() + "）" + skipNote, "ok");
+            if (!isSilentStartup) showToast("✓ 已同步全部 " + okCount + " 檔報價");
           } else {
-            var errMsg = "⚠️ " + fxMsg + "｜外部報價連線受限（可於下方各檔直接輸入最新或前日收盤價按「套用」）";
-            setQuoteStatusBanner(errMsg, "warn");
-            if (!isSilentStartup) showToast("外部報價暫時無法連線，可使用下方手動改價", true);
+            var failNames = failHoldings.map(function (h) { return h.symbol; }).join("、");
+            var firstReason = errors[priceKey(failHoldings[0].currency, failHoldings[0].symbol)] || "";
+            setQuoteStatusBanner("⚠️ " + fxMsg + "｜已更新 " + okCount + "/" + holdings.length +
+              " 檔；未取得：" + failNames + (firstReason ? "（" + firstReason + "）" : "") + "，可手動輸入套用" + skipNote, "warn");
+            if (!isSilentStartup) showToast("已更新 " + okCount + " 檔，未取得：" + failNames, true);
           }
+        }).catch(function (err) {
+          if (stillCurrent()) {
+            setQuoteStatusBanner("⚠️ 報價更新中斷：" + describeQuoteError(err) + "；已取得的價格已保留，可稍後重試或手動輸入", "warn");
+            if (!isSilentStartup) showToast("報價更新中斷，請稍後重試", true);
+          }
+        }).then(function () {
+          ui.isFetchingQuotes = false;
+          ui.quotePromise = null;
+          if (btn1) btn1.disabled = false;
+          if (btn2) btn2.disabled = false;
         });
+        return ui.quotePromise;
       }
+
 
       /* ========================================================================
          5. ROBUST NEWTON-RAPHSON + BISECTION XIRR SOLVER
@@ -2023,30 +2642,31 @@
           return sum;
         }
 
-        var guesses = [0.12, 0.25, -0.1, 0.5, -0.35, 0.02];
+        var guesses = [0.12, 0.25, -0.1, 0.5, -0.35, 0.02, 2, 5];
+        var tol = Math.max(0.01, pts.reduce(function (s, x) { return s + Math.abs(x.amt); }, 0) * 1e-7);
         for (var g = 0; g < guesses.length; g++) {
           var r = guesses[g];
           for (var iter = 0; iter < 60; iter++) {
             var f = npv(r);
-            if (Math.abs(f) < 1e-5 && r > -0.99 && r < 50) return r;
+            if (Math.abs(f) < tol && r > -0.999 && r < 1000000) return r;
             var df = dnpv(r);
             if (Math.abs(df) < 1e-10) break;
             var next = r - f / df;
-            if (!Number.isFinite(next) || next <= -0.99) break;
-            if (Math.abs(next - r) < 1e-7) return next;
+            if (!Number.isFinite(next) || next <= -0.999 || next > 1000000) break;
+            if (Math.abs(next - r) < 1e-7 && Math.abs(npv(next)) < tol * 10) return next;
             r = next;
           }
         }
 
-        var lo = -0.95;
-        var hi = 10.0;
+        var lo = -0.999;
+        var hi = 1000000.0;
         var fLo = npv(lo);
         var fHi = npv(hi);
         if (fLo * fHi <= 0) {
           for (var b = 0; b < 70; b++) {
             var mid = (lo + hi) * 0.5;
             var fMid = npv(mid);
-            if (Math.abs(fMid) < 1e-5 || (hi - lo) < 1e-7) return mid;
+            if (Math.abs(fMid) < tol || (hi - lo) < 1e-7) return mid;
             if (fLo * fMid <= 0) {
               hi = mid;
               fHi = fMid;
@@ -2069,13 +2689,22 @@
 
         var refFx = parseNum(state.refFxRate) || 32.5;
         var livingCash = parseNum(state.livingInitCash);
+        var anomalies = [];
+        var today = todayStr();
+        function addAnomaly(msg) {
+          if (anomalies.indexOf(msg) === -1 && anomalies.length < 12) anomalies.push(msg);
+        }
         var boxMap = {};
         var boxOrder = [];
 
         state.boxes.forEach(function (b) {
           var initTwd = parseNum(b.initCashTwd);
           var initUsd = parseNum(b.initCashUsd);
-          var initStartVal = initTwd + initUsd * refFx;
+          var initStock = Math.max(0, parseNum(b.initStockValueTwd));
+          var initStartVal = initTwd + initUsd * refFx + initStock;
+          if (parseNum(b.initPrincipal) > 0 && Math.abs(parseNum(b.initPrincipal) - initStartVal) > Math.max(1000, initStartVal * 0.02)) {
+            addAnomaly(b.name + "：期初本金與期初現金＋持股市值不一致，請在證券盒設定確認");
+          }
           var obj = {
             id: b.id,
             name: b.name,
@@ -2083,8 +2712,12 @@
             cashTwd: initTwd,
             cashUsd: initUsd,
             netPrincipal: parseNum(b.initPrincipal),
+            initStartVal: initStartVal,
             fxTwdSpent: 0,
             fxUsdBought: 0,
+            fxPoolTwd: 0,
+            fxPoolUsd: 0,
+            externalFlows: [],
             realizedGainTwd: 0,
             dividendTwd: 0,
             lendingTwd: 0,
@@ -2116,18 +2749,18 @@
           return a.order - b.order;
         });
 
-        function getCurPrice(sym, fallback) {
-          var pObj = state.marketPrices && state.marketPrices[sym];
+        function getCurPrice(sym, fallback, currency) {
+          var pObj = getPriceMeta(currency || "TWD", sym);
           if (pObj && parseNum(pObj.price) > 0) return parseNum(pObj.price);
           return parseNum(fallback);
         }
 
         function calcBoxTotalTwd(bx) {
           var stockTwd = 0;
-          Object.keys(bx.holdings).forEach(function (sym) {
-            var h = bx.holdings[sym];
+          Object.keys(bx.holdings).forEach(function (hKey) {
+            var h = bx.holdings[hKey];
             if (h.shares > 0.000001) {
-              var px = getCurPrice(sym, h.avgCost);
+              var px = getCurPrice(h.symbol, h.avgCost, h.currency);
               var mkt = h.shares * px;
               stockTwd += h.currency === "USD" ? mkt * refFx : mkt;
             }
@@ -2149,6 +2782,7 @@
             bx.units = Math.max(0, bx.units - (bx.nav > 0 ? outAmt / bx.nav : 0));
           }
           bx.xirrFlows.push({ date: dateStr, amount: -twdDelta });
+          bx.externalFlows.push({ date: dateStr, amount: twdDelta });
           var yr = dateStr.slice(0, 4);
           if (!bx.yearlyFlows[yr]) bx.yearlyFlows[yr] = [];
           bx.yearlyFlows[yr].push({ date: dateStr, amount: twdDelta });
@@ -2157,7 +2791,8 @@
         var mergedInitVal = 0;
         var earliestDate = todayStr();
         boxOrder.forEach(function (bx) {
-          var v = bx.cashTwd + bx.cashUsd * refFx;
+          var raw = state.boxes.find(function (x) { return x.id === bx.id; });
+          var v = bx.cashTwd + bx.cashUsd * refFx + Math.max(0, parseNum(raw && raw.initStockValueTwd));
           mergedInitVal += v;
           if (bx.initDate < earliestDate) earliestDate = bx.initDate;
         });
@@ -2167,7 +2802,8 @@
           units: mergedInitVal > 0 ? mergedInitVal / 10.0 : 0,
           navSeries: mergedInitVal > 0 ? [10.0] : [],
           xirrFlows: mergedInitVal > 0 ? [{ date: earliestDate, amount: -mergedInitVal }] : [],
-          yearlyFlows: {}
+          yearlyFlows: {},
+          externalFlows: []
         };
 
         function applyMergedExternalFlow(dateStr, twdDelta) {
@@ -2184,6 +2820,7 @@
             mergedFund.units = Math.max(0, mergedFund.units - (mergedFund.nav > 0 ? Math.abs(twdDelta) / mergedFund.nav : 0));
           }
           mergedFund.xirrFlows.push({ date: dateStr, amount: -twdDelta });
+          mergedFund.externalFlows.push({ date: dateStr, amount: twdDelta });
           var yr = dateStr.slice(0, 4);
           if (!mergedFund.yearlyFlows[yr]) mergedFund.yearlyFlows[yr] = [];
           mergedFund.yearlyFlows[yr].push({ date: dateStr, amount: twdDelta });
@@ -2191,6 +2828,16 @@
 
         events.forEach(function (ev) {
           var d = ev.date;
+          if (!isValidDateStr(d)) { addAnomaly("有紀錄日期不正確，已略過計算"); return; }
+          if (d > today) { addAnomaly("有未來日期紀錄，已暫不計入目前餘額"); return; }
+          var refBoxId = ev.kind === "expense" ? ev.item.accountId : ev.item.boxId;
+          if (refBoxId && refBoxId !== "living" && !boxMap[refBoxId]) {
+            addAnomaly("有紀錄指向已刪除的證券盒，已略過計算，請檢查明細");
+            return;
+          }
+          if (refBoxId && boxMap[refBoxId] && d < boxMap[refBoxId].initDate) {
+            addAnomaly("有紀錄早於證券盒起算日，請確認起算日或紀錄日期");
+          }
           if (ev.kind === "expense") {
             var e = ev.item;
             var amt = parseNum(e.amount);
@@ -2212,7 +2859,7 @@
             var amtF = parseNum(f.amount);
 
             if (ft === "living_in") {
-              livingCash += amtF;
+              livingCash += curr === "USD" ? amtF * (parseNum(f.fxRate) || refFx) : amtF;
             } else if (ft === "box_in" && bx1) {
               var twdEqIn = curr === "USD" ? (parseNum(f.twdPrincipal) > 0 ? parseNum(f.twdPrincipal) : amtF * refFx) : amtF;
               applyBoxExternalFlow(bx1, d, twdEqIn);
@@ -2221,7 +2868,7 @@
               else bx1.cashTwd += amtF;
               bx1.netPrincipal += twdEqIn;
             } else if (ft === "box_out" && bx1) {
-              var twdEqOut = curr === "USD" ? amtF * refFx : amtF;
+              var twdEqOut = curr === "USD" ? (parseNum(f.twdPrincipal) > 0 ? parseNum(f.twdPrincipal) : amtF * (parseNum(f.fxRate) || refFx)) : amtF;
               applyBoxExternalFlow(bx1, d, -twdEqOut);
               applyMergedExternalFlow(d, -twdEqOut);
               if (curr === "USD") {
@@ -2233,7 +2880,7 @@
               }
               bx1.netPrincipal -= twdEqOut;
             } else if (ft === "box_transfer" && bx1 && bx2 && bx1.id !== bx2.id) {
-              var twdTrf = curr === "USD" ? amtF * refFx : amtF;
+              var twdTrf = curr === "USD" ? (parseNum(f.twdPrincipal) > 0 ? parseNum(f.twdPrincipal) : amtF * (parseNum(f.fxRate) || refFx)) : amtF;
               applyBoxExternalFlow(bx1, d, -twdTrf);
               applyBoxExternalFlow(bx2, d, twdTrf);
               if (curr === "USD") {
@@ -2252,11 +2899,19 @@
               bx1.cashUsd += usdGot;
               bx1.fxTwdSpent += twdSpent;
               bx1.fxUsdBought += usdGot;
+              bx1.fxPoolTwd += twdSpent;
+              bx1.fxPoolUsd += usdGot;
             } else if (ft === "fx_usd_to_twd" && bx1) {
               var usdSpent = parseNum(f.fxOut);
               var twdGot = parseNum(f.fxIn);
               bx1.cashUsd -= usdSpent;
               bx1.cashTwd += twdGot;
+              if (bx1.fxPoolUsd > 0) {
+                var poolAvg = bx1.fxPoolTwd / bx1.fxPoolUsd;
+                var reduceUsd = Math.min(usdSpent, bx1.fxPoolUsd);
+                bx1.fxPoolUsd -= reduceUsd;
+                bx1.fxPoolTwd = Math.max(0, bx1.fxPoolTwd - poolAvg * reduceUsd);
+              }
             }
           } else if (ev.kind === "trade") {
             var t = ev.item;
@@ -2269,13 +2924,14 @@
             if (tt === "buy" && sym) {
               var shB = parseNum(t.shares);
               var pxB = parseNum(t.price);
-              var feeB = parseNum(t.fee);
+              var feeB = Math.max(0, parseNum(t.fee));
               var costTotal = shB * pxB + feeB;
               if (tCurr === "USD") bxT.cashUsd -= costTotal;
               else bxT.cashTwd -= costTotal;
 
-              if (!bxT.holdings[sym]) {
-                bxT.holdings[sym] = {
+              var hKeyB = priceKey(tCurr, sym);
+              if (!bxT.holdings[hKeyB]) {
+                bxT.holdings[hKeyB] = {
                   symbol: sym,
                   name: t.name || (lookupTicker(sym) ? lookupTicker(sym).name : sym),
                   currency: tCurr,
@@ -2286,7 +2942,7 @@
                   boxName: bxT.name
                 };
               }
-              var hB = bxT.holdings[sym];
+              var hB = bxT.holdings[hKeyB];
               if (t.name) hB.name = t.name;
               hB.shares += shB;
               hB.totalCost += costTotal;
@@ -2294,19 +2950,22 @@
             } else if (tt === "sell" && sym) {
               var shS = parseNum(t.shares);
               var pxS = parseNum(t.price);
-              var feeS = parseNum(t.fee);
-              var netProceeds = shS * pxS - feeS;
+              var feeS = Math.max(0, parseNum(t.fee));
+              var hS = bxT.holdings[priceKey(tCurr, sym)];
+              var heldShares = hS ? hS.shares : 0;
+              var effShares = Math.min(shS, heldShares);
+              if (shS > heldShares + 0.000001) {
+                addAnomaly(sym + " 有賣出股數超過持股的紀錄，超額部分未計入現金與損益");
+              }
+              var netProceeds = effShares * pxS - Math.min(feeS, effShares * pxS);
               if (tCurr === "USD") bxT.cashUsd += netProceeds;
               else bxT.cashTwd += netProceeds;
-
-              var hS = bxT.holdings[sym];
               var avgC = hS && hS.avgCost > 0 ? hS.avgCost : 0;
-              var costSold = avgC * shS;
+              var costSold = avgC * effShares;
               var pnlNative = netProceeds - costSold;
-              bxT.realizedGainTwd += tCurr === "USD" ? pnlNative * refFx : pnlNative;
-
+              bxT.realizedGainTwd += tCurr === "USD" ? pnlNative * (parseNum(t.fxRate) || refFx) : pnlNative;
               if (hS) {
-                hS.shares = Math.max(0, hS.shares - shS);
+                hS.shares = Math.max(0, hS.shares - effShares);
                 hS.totalCost = Math.max(0, hS.totalCost - costSold);
                 hS.avgCost = hS.shares > 0.000001 ? hS.totalCost / hS.shares : 0;
               }
@@ -2314,17 +2973,17 @@
               var incD = parseNum(t.incomeAmount);
               if (tCurr === "USD") bxT.cashUsd += incD;
               else bxT.cashTwd += incD;
-              bxT.dividendTwd += tCurr === "USD" ? incD * refFx : incD;
+              bxT.dividendTwd += tCurr === "USD" ? incD * (parseNum(t.fxRate) || refFx) : incD;
             } else if (tt === "lending") {
               var incL = parseNum(t.incomeAmount);
               if (tCurr === "USD") bxT.cashUsd += incL;
               else bxT.cashTwd += incL;
-              bxT.lendingTwd += tCurr === "USD" ? incL * refFx : incL;
+              bxT.lendingTwd += tCurr === "USD" ? incL * (parseNum(t.fxRate) || refFx) : incL;
             } else if (tt === "interest") {
               var incI = parseNum(t.incomeAmount);
               if (tCurr === "USD") bxT.cashUsd += incI;
               else bxT.cashTwd += incI;
-              bxT.interestTwd += tCurr === "USD" ? incI * refFx : incI;
+              bxT.interestTwd += tCurr === "USD" ? incI * (parseNum(t.fxRate) || refFx) : incI;
             }
           }
         });
@@ -2345,6 +3004,8 @@
         var totalStockMktTwd = 0;
         var totalFxTwdSpent = 0;
         var totalFxUsdBought = 0;
+        var totalFxPoolTwd = 0;
+        var totalFxPoolUsd = 0;
 
         function computeMDD(series) {
           if (!series || series.length < 2) return 0;
@@ -2360,35 +3021,105 @@
           return mdd;
         }
 
-        function computeDietzForYear(yr, initStartVal, initDateStr, endVal, yearlyFlowsObj) {
-          var flows = yearlyFlowsObj[yr] || [];
+        function snapshotScopeValue(snap, scope) {
+          if (!snap || !snap.values) return null;
+          if (scope.id === "ALL") {
+            var sum = 0;
+            var any = false;
+            boxOrder.forEach(function (bx) {
+              if (Object.prototype.hasOwnProperty.call(snap.values, bx.id)) {
+                sum += parseNum(snap.values[bx.id]);
+                any = true;
+              }
+            });
+            return any ? sum : null;
+          }
+          return Object.prototype.hasOwnProperty.call(snap.values, scope.id)
+            ? parseNum(snap.values[scope.id]) : null;
+        }
+
+        function computeSnapshotMDD(scope, currentTotal) {
+          var points = state.snapshots
+            .filter(function (s) { return isValidDateStr(s.date) && s.date <= today; })
+            .map(function (s) { return { date: s.date, value: snapshotScopeValue(s, scope) }; })
+            .filter(function (pt) { return pt.value !== null && pt.value > 0; })
+            .sort(function (a, b) { return a.date.localeCompare(b.date); });
+          if (points.length === 0) return null;
+          var firstDate = points[0].date;
+          var flows = scope.externalFlows || [];
+          function adjusted(date, value) {
+            var net = 0;
+            flows.forEach(function (fl) {
+              if (fl.date > firstDate && fl.date <= date) net += fl.amount;
+            });
+            return value - net;
+          }
+          var series = points.map(function (pt) { return adjusted(pt.date, pt.value); })
+            .filter(function (v) { return v > 0; });
+          if (points[points.length - 1].date !== today && currentTotal > 0) {
+            var adjToday = adjusted(today, currentTotal);
+            if (adjToday > 0) series.push(adjToday);
+          }
+          if (series.length < 2) return null;
+          return computeMDD(series);
+        }
+
+        function computeDietzForYear(yr, scope) {
+          var year = String(yr);
+          var startDate = year + "-01-01";
+          var isCurrent = year === today.slice(0, 4);
+          var endDate = isCurrent ? today : year + "-12-31";
+          if (!scope || scope.initDate > endDate) return null;
+          var periodStart = startDate;
+          var startVal = null;
+          if (scope.initDate >= startDate && scope.initDate <= endDate) {
+            periodStart = scope.initDate;
+            startVal = parseNum(scope.initStartVal);
+          } else {
+            var snaps = state.snapshots
+              .filter(function (s) { return isValidDateStr(s.date) && s.date < startDate; })
+              .sort(function (a, b) { return b.date.localeCompare(a.date); });
+            for (var i = 0; i < snaps.length; i++) {
+              var gapDays = (new Date(startDate + "T00:00:00") - new Date(snaps[i].date + "T00:00:00")) / 86400000;
+              if (gapDays > 45) break;
+              var v = snapshotScopeValue(snaps[i], scope);
+              if (v !== null && v > 0) {
+                startVal = v;
+                periodStart = snaps[i].date;
+                break;
+              }
+            }
+            if (startVal === null) return null;
+          }
+          var endVal = null;
+          if (isCurrent) {
+            endVal = parseNum(scope.totalValTwd);
+          } else {
+            var endSnaps = state.snapshots
+              .filter(function (s) { return isValidDateStr(s.date) && s.date <= endDate; })
+              .sort(function (a, b) { return b.date.localeCompare(a.date); });
+            for (var j = 0; j < endSnaps.length; j++) {
+              var endGap = (new Date(endDate + "T00:00:00") - new Date(endSnaps[j].date + "T00:00:00")) / 86400000;
+              if (endGap > 45) break;
+              var ev = snapshotScopeValue(endSnaps[j], scope);
+              if (ev !== null && ev > 0) { endVal = ev; break; }
+            }
+            if (endVal === null) return null;
+          }
+          var startMs = new Date(periodStart + "T00:00:00").getTime();
+          var endMs = new Date(endDate + "T00:00:00").getTime();
+          var span = Math.max(1, endMs - startMs);
           var netFlow = 0;
           var weightedFlow = 0;
-          var yrStart = new Date(yr + "-01-01T00:00:00").getTime();
-          var yrEnd = new Date(yr + "-12-31T00:00:00").getTime();
-          var span = Math.max(1, yrEnd - yrStart);
-
-          flows.forEach(function (fl) {
+          (scope.externalFlows || []).forEach(function (fl) {
+            if (fl.date <= periodStart || fl.date > endDate) return;
             netFlow += fl.amount;
-            var t = new Date(fl.date + "T00:00:00").getTime();
-            var w = Math.max(0, Math.min(1, (yrEnd - t) / span));
+            var w = Math.max(0, Math.min(1, (endMs - new Date(fl.date + "T00:00:00").getTime()) / span));
             weightedFlow += fl.amount * w;
           });
-
-          var startV = initDateStr.slice(0, 4) === yr ? initStartVal : Math.max(0, endVal - netFlow);
-          var prevYr = String(Number(yr) - 1);
-          var prevSnaps = state.snapshots.filter(function (s) { return s.date.startsWith(prevYr); });
-          if (prevSnaps.length > 0) {
-            prevSnaps.sort(function (a, b) { return b.date.localeCompare(a.date); });
-            var snapObj = prevSnaps[0].values || {};
-            var snapSum = 0;
-            Object.keys(snapObj).forEach(function (k) { snapSum += parseNum(snapObj[k]); });
-            if (snapSum > 0) startV = snapSum;
-          }
-
-          var denom = startV + weightedFlow;
-          if (denom <= 0) return null;
-          return (endVal - startV - netFlow) / denom;
+          var denom = startVal + weightedFlow;
+          if (!(denom > 0)) return null;
+          return (endVal - startVal - netFlow) / denom;
         }
 
         boxOrder.forEach(function (bx) {
@@ -2397,10 +3128,14 @@
           var boxUnrealizedTwd = 0;
           var boxCostTwd = 0;
 
-          Object.keys(bx.holdings).forEach(function (sym) {
-            var h = bx.holdings[sym];
+          Object.keys(bx.holdings).forEach(function (hKey) {
+            var h = bx.holdings[hKey];
+            var sym = h.symbol;
             if (h.shares <= 0.000001) return;
-            var px = getCurPrice(sym, h.avgCost);
+            var priceMeta = getPriceMeta(h.currency, sym);
+            var missingPrice = !priceMeta || !(parseNum(priceMeta.price) > 0);
+            if (missingPrice) addAnomaly(sym + " 尚無市價，暫以平均成本估算");
+            var px = getCurPrice(sym, h.avgCost, h.currency);
             var mktNative = h.shares * px;
             var costNative = h.shares * h.avgCost;
             var unNative = mktNative - costNative;
@@ -2427,12 +3162,15 @@
               unrealizedTwd: unTwd,
               unrealizedPct: costNative > 0 ? unNative / costNative : 0,
               boxId: bx.id,
-              boxName: bx.name
+              boxName: bx.name,
+              priceKey: priceKey(h.currency, sym),
+              missingPrice: missingPrice
             };
             boxHoldings.push(enriched);
 
-            if (!mergedHoldingsMap[sym]) {
-              mergedHoldingsMap[sym] = {
+            var mKey = priceKey(h.currency, sym);
+            if (!mergedHoldingsMap[mKey]) {
+              mergedHoldingsMap[mKey] = {
                 symbol: sym,
                 name: h.name,
                 currency: h.currency,
@@ -2442,10 +3180,13 @@
                 mktNative: 0,
                 mktTwd: 0,
                 curPrice: px,
+                priceKey: mKey,
+                missingPrice: missingPrice,
                 boxes: []
               };
             }
-            var mh = mergedHoldingsMap[sym];
+            var mh = mergedHoldingsMap[mKey];
+            if (!missingPrice) mh.missingPrice = false;
             mh.shares += h.shares;
             mh.costNative += costNative;
             mh.costTwd += costTwd;
@@ -2469,9 +3210,9 @@
           bx.unrealizedTwd = boxUnrealizedTwd;
           bx.unrealizedPct = boxCostTwd > 0 ? boxUnrealizedTwd / boxCostTwd : 0;
           bx.finalNav = finalNav;
-          bx.mdd = computeMDD(navSeriesFull);
+          bx.mdd = computeSnapshotMDD(bx, boxTotalTwd);
           bx.xirr = xirrSolve(xirrFlowsFull);
-          bx.avgFxCost = bx.fxUsdBought > 0 ? bx.fxTwdSpent / bx.fxUsdBought : null;
+          bx.avgFxCost = bx.fxPoolUsd > 0.000001 ? bx.fxPoolTwd / bx.fxPoolUsd : null;
 
           totalBoxesValTwd += boxTotalTwd;
           totalBrokerCashTwdEq += bx.cashTwd + bx.cashUsd * refFx;
@@ -2487,6 +3228,10 @@
           totalStockMktTwd += boxStockTwd;
           totalFxTwdSpent += bx.fxTwdSpent;
           totalFxUsdBought += bx.fxUsdBought;
+          totalFxPoolTwd += bx.fxPoolTwd;
+          totalFxPoolUsd += bx.fxPoolUsd;
+          if (bx.cashTwd < -0.5) addAnomaly(bx.name + " 台幣交割現金為負，請檢查是否漏記入金或換匯");
+          if (bx.cashUsd < -0.005) addAnomaly(bx.name + " 美金交割現金為負，請檢查是否漏記換匯或入金");
         });
 
         var mergedHoldingsList = Object.keys(mergedHoldingsMap).map(function (sym) {
@@ -2519,15 +3264,17 @@
           unrealizedTwd: totalUnrealizedTwd,
           unrealizedPct: totalUnrealizedCostTwd > 0 ? totalUnrealizedTwd / totalUnrealizedCostTwd : 0,
           finalNav: mergedFinalNav,
-          mdd: computeMDD(mergedNavFull),
+          mdd: computeSnapshotMDD({ id: "ALL", externalFlows: mergedFund.externalFlows }, totalBoxesValTwd),
           xirr: xirrSolve(mergedXirrFull),
-          avgFxCost: totalFxUsdBought > 0 ? totalFxTwdSpent / totalFxUsdBought : null,
+          avgFxCost: totalFxPoolUsd > 0.000001 ? totalFxPoolTwd / totalFxPoolUsd : null,
           holdingsList: mergedHoldingsList,
           yearlyFlows: mergedFund.yearlyFlows,
+          externalFlows: mergedFund.externalFlows,
           initStartVal: mergedInitVal,
           initDate: earliestDate
         };
 
+        if (livingCash < -0.5) addAnomaly("日常消費帳戶餘額為負，請檢查期初餘額或漏記存入");
         cachedEngine = {
           refFx: refFx,
           livingCash: livingCash,
@@ -2537,6 +3284,7 @@
           boxes: boxOrder,
           boxMap: boxMap,
           merged: mergedSummary,
+          anomalies: anomalies,
           computeDietzForYear: computeDietzForYear
         };
         cachedEngineVersion = stateVersion;
@@ -2547,6 +3295,16 @@
          7. RENDERING FUNCTIONS
          ======================================================================== */
       function renderAll() {
+        var active = document.activeElement;
+        var focusInfo = null;
+        if (active && (active.classList.contains("quick-px-input") || active.classList.contains("port-px-input"))) {
+          focusInfo = {
+            cls: active.classList.contains("quick-px-input") ? "quick-px-input" : "port-px-input",
+            sym: active.getAttribute("data-sym"),
+            curr: active.getAttribute("data-curr"),
+            value: active.value
+          };
+        }
         var eng = getEngine();
         renderTopBar(eng);
         renderOverview(eng);
@@ -2554,6 +3312,17 @@
         renderEntryFormSelects(eng);
         renderLedgers(eng);
         renderBoxesManage(eng);
+        if (focusInfo) {
+          var nodes = document.querySelectorAll("." + focusInfo.cls);
+          for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].getAttribute("data-sym") === focusInfo.sym &&
+                nodes[i].getAttribute("data-curr") === focusInfo.curr) {
+              nodes[i].value = focusInfo.value;
+              nodes[i].focus();
+              break;
+            }
+          }
+        }
       }
 
       function renderTopBar(eng) {
@@ -2585,6 +3354,17 @@
 
       function renderOverview(eng) {
         var scope = getActiveScopeData(eng);
+        var sampleBar = document.getElementById("sampleDataBar");
+        if (sampleBar) sampleBar.className = "sample-bar" + (state.isSampleData ? " show" : "");
+        var anomalyBar = document.getElementById("anomalyBar");
+        if (anomalyBar) {
+          var issues = (eng.anomalies || []).slice();
+          if (ui.loadWarning) issues.unshift(ui.loadWarning);
+          anomalyBar.innerHTML = issues.length
+            ? "<strong>帳本檢查提醒</strong><br>" + issues.map(function (x) { return "• " + esc(x); }).join("<br>")
+            : "";
+          anomalyBar.className = "anomaly-bar" + (issues.length ? " show" : "");
+        }
         var isMerged = scope.id === "ALL";
 
         document.getElementById("heroScopeTag").textContent = isMerged ? "全部合併" : scope.name;
@@ -2612,36 +3392,34 @@
         if (yrSet[prevYrChoice]) yrSel.value = prevYrChoice;
 
         var selectedYr = yrSel.value || curYr;
-        var rawBox = !isMerged ? state.boxes.find(function (b) { return b.id === scope.id; }) : null;
-        var initStart = isMerged
-          ? scope.initStartVal
-          : (rawBox ? parseNum(rawBox.initCashTwd) + parseNum(rawBox.initCashUsd) * eng.refFx : 0);
-        var dietzR = eng.computeDietzForYear(selectedYr, initStart, scope.initDate, scope.totalValTwd, scope.yearlyFlows);
+        var dietzR = eng.computeDietzForYear(selectedYr, scope);
 
         document.getElementById("kpiBoxTotal").textContent = fmtTWD(scope.totalValTwd);
         document.getElementById("kpiCashDetail").textContent = "台幣 " + fmtTWD(scope.cashTwd) + " · 美金 " + fmtUSD(scope.cashUsd);
 
         document.getElementById("kpiNetPrincipal").textContent = fmtTWD(scope.netPrincipal);
         document.getElementById("kpiFxAvgNote").textContent = scope.avgFxCost
-          ? "平均換匯成本：" + scope.avgFxCost.toFixed(2)
+          ? "目前美金部位平均換匯成本：" + scope.avgFxCost.toFixed(2)
           : (scope.netPrincipal <= 0 ? "已達零成本狀態" : "尚無換匯紀錄");
 
         var gainEl = document.getElementById("kpiTotalGain");
         gainEl.textContent = fmtSignedTWD(scope.totalGainTwd);
         gainEl.className = "k-val " + colorCls(scope.totalGainTwd);
         document.getElementById("kpiCumRoiNote").textContent = scope.cumRoi !== null
-          ? "全週期累積報酬：" + fmtPct(scope.cumRoi)
-          : "全週期累積報酬：零成本部位";
+          ? "本金報酬率（非年化）：" + fmtPct(scope.cumRoi)
+          : "本金報酬率：零成本部位";
 
         var xirrEl = document.getElementById("kpiXirr");
-        xirrEl.textContent = scope.xirr !== null ? fmtPct(scope.xirr) : "計算累積中";
+        xirrEl.textContent = scope.xirr === null ? "資料不足" : (scope.xirr > 10 ? ">+1000%" : fmtPct(scope.xirr));
         xirrEl.className = "k-val " + (scope.xirr !== null ? colorCls(scope.xirr) : "tw-neutral");
-        document.getElementById("kpiDietzNote").textContent = selectedYr + " 修正迪茨：" + (dietzR !== null ? fmtPct(dietzR) : "N/A");
+        document.getElementById("kpiDietzNote").textContent = selectedYr + " 修正迪茨：" + (dietzR !== null ? fmtPct(dietzR) : "資料不足（需期初快照）");
 
         var navEl = document.getElementById("kpiNav");
         navEl.textContent = scope.finalNav.toFixed(3);
         navEl.className = "k-val " + colorCls(scope.finalNav - 10);
-        document.getElementById("kpiMddNote").textContent = "最大回撤 " + fmtPct(scope.mdd);
+        document.getElementById("kpiMddNote").textContent = scope.mdd !== null && scope.mdd !== undefined
+          ? "快照最大回撤 " + fmtPct(scope.mdd)
+          : "快照不足，暫不計算回撤";
 
         var realEl = document.getElementById("kpiRealized");
         realEl.textContent = fmtSignedTWD(scope.realizedGainTwd);
@@ -2666,18 +3444,25 @@
 
         state.snapshots.forEach(function (snap) {
           var v = 0;
+          var any = false;
           if (snap.values) {
             if (isMerged) {
-              Object.keys(snap.values).forEach(function (k) { v += parseNum(snap.values[k]); });
-            } else {
+              eng.boxes.forEach(function (bx) {
+                if (Object.prototype.hasOwnProperty.call(snap.values, bx.id)) {
+                  v += parseNum(snap.values[bx.id]);
+                  any = true;
+                }
+              });
+            } else if (Object.prototype.hasOwnProperty.call(snap.values, scope.id)) {
               v = parseNum(snap.values[scope.id]);
+              any = true;
             }
           }
-          rawPoints.push({ date: normalizeDate(snap.date), value: v });
+          if (any && isValidDateStr(snap.date)) rawPoints.push({ date: snap.date, value: v });
         });
 
         var td = todayStr();
-        var liveStockVal = Math.round(scope.stockMktTwd);
+        var liveStockVal = Math.round(scope.totalValTwd);
         var hasToday = false;
         for (var i = 0; i < rawPoints.length; i++) {
           if (rawPoints[i].date === td) {
@@ -2710,7 +3495,7 @@
         }
 
         var lastPt = series[series.length - 1];
-        document.getElementById("chartPointLabel").textContent = lastPt.label + " 持股市值";
+        document.getElementById("chartPointLabel").textContent = lastPt.label + " 證券盒總市值";
         document.getElementById("chartPointValue").textContent = fmtTWD(lastPt.value);
 
         var W = 460;
@@ -2726,11 +3511,11 @@
         var minV = Math.min.apply(null, vals);
         var maxV = Math.max.apply(null, vals);
         if (maxV === minV) {
-          minV = Math.max(0, minV * 0.9);
+          minV = minV - Math.max(1000, Math.abs(minV) * 0.1);
           maxV = maxV * 1.1 + 1000;
         } else {
           var padRange = (maxV - minV) * 0.12;
-          minV = Math.max(0, minV - padRange);
+          minV = minV - padRange;
           maxV = maxV + padRange;
         }
 
@@ -2794,9 +3579,9 @@
         }
 
         box.innerHTML = scope.holdingsList.map(function (h) {
-          var pMeta = state.marketPrices[h.symbol] || { source: "manual", updatedAt: "" };
-          var srcLabel = pMeta.source === "live" ? "最新報價" : (pMeta.source === "prev" ? "前日收盤" : "手動價");
-          var srcCls = pMeta.source === "live" ? "live" : (pMeta.source === "prev" ? "prev" : "");
+          var pMeta = getPriceMeta(h.currency, h.symbol);
+          var srcLabel = quoteMetaLabel(pMeta, h.missingPrice);
+          var srcCls = pMeta && (pMeta.kind === "live" || pMeta.source === "live") ? "live" : (pMeta && pMeta.source !== "manual" ? "prev" : "");
           return (
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9;">' +
               '<div style="min-width:0;">' +
@@ -2804,8 +3589,8 @@
                 '<div class="section-sub tabular">均價 ' + h.avgCost.toFixed(2) + " · 未實現 <span class=\"" + colorCls(h.unrealizedTwd) + '" style="font-weight:700;">' + fmtSignedTWD(h.unrealizedTwd) + "</span></div>" +
               "</div>" +
               '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">' +
-                '<input type="number" class="quick-px-input tabular" data-sym="' + esc(h.symbol) + '" value="' + h.curPrice + '" step="any" inputmode="decimal" style="width:82px;min-height:34px;padding:3px 7px;border:1px solid #cbd5e1;border-radius:8px;text-align:right;font-weight:700;font-size:13px;" />' +
-                '<button type="button" class="btn btn-sm btn-primary apply-px-btn" data-sym="' + esc(h.symbol) + '">套用</button>' +
+                '<input type="number" class="quick-px-input tabular" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '" aria-label="' + esc(h.symbol) + ' 市價" value="' + h.curPrice + '" step="any" inputmode="decimal" style="width:82px;min-height:34px;padding:3px 7px;border:1px solid #cbd5e1;border-radius:8px;text-align:right;font-weight:700;font-size:13px;" />' +
+                '<button type="button" class="btn btn-sm btn-primary apply-px-btn" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '">套用</button>' +
               "</div>" +
             "</div>"
           );
@@ -2836,10 +3621,10 @@
 
         list.innerHTML = scope.holdingsList.map(function (h) {
           var isUsd = h.currency === "USD";
-          var pMeta = state.marketPrices[h.symbol] || { source: "manual", updatedAt: "" };
-          var srcLabel = pMeta.source === "live" ? "最新報價" : (pMeta.source === "prev" ? "前日收盤" : "手動價");
-          var srcCls = pMeta.source === "live" ? "live" : (pMeta.source === "prev" ? "prev" : "");
-          var timeTag = pMeta.updatedAt ? ' <span class="section-sub">(' + esc(pMeta.updatedAt) + ")</span>" : "";
+          var pMeta = getPriceMeta(h.currency, h.symbol);
+          var srcLabel = quoteMetaLabel(pMeta, h.missingPrice);
+          var srcCls = pMeta && (pMeta.kind === "live" || pMeta.source === "live") ? "live" : (pMeta && pMeta.source !== "manual" ? "prev" : "");
+          var timeTag = "";
           var mktStr = isUsd ? fmtUSD(h.mktNative) + " (≈" + fmtTWD(h.mktTwd) + ")" : fmtTWD(h.mktTwd);
           var unStr = isUsd
             ? fmtSignedUSD(h.unrealizedNative) + " / " + fmtSignedTWD(h.unrealizedTwd)
@@ -2864,9 +3649,9 @@
                 "</div>" +
               "</div>" +
               '<div class="price-edit-row">' +
-                '<span class="section-sub" style="flex:1;">現價 / 前日收盤 (' + h.currency + ')</span>' +
-                '<input type="number" class="port-px-input tabular" data-sym="' + esc(h.symbol) + '" value="' + h.curPrice + '" step="any" inputmode="decimal" />' +
-                '<button type="button" class="btn btn-sm btn-primary apply-port-px-btn" data-sym="' + esc(h.symbol) + '">套用</button>' +
+                '<span class="section-sub" style="flex:1;">市價 (' + h.currency + ')；手動套用後今日自動抓價會保留</span>' +
+                '<input type="number" class="port-px-input tabular" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '" aria-label="' + esc(h.symbol) + ' 市價" value="' + h.curPrice + '" step="any" inputmode="decimal" />' +
+                '<button type="button" class="btn btn-sm btn-primary apply-port-px-btn" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '">套用</button>' +
                 '<button type="button" class="btn btn-sm btn-amber fetch-single-px-btn" data-sym="' + esc(h.symbol) + '" data-curr="' + h.currency + '">抓價</button>' +
               "</div>" +
             "</div>"
@@ -2901,13 +3686,10 @@
         flowTarget.innerHTML = boxOpts;
         trdBox.innerHTML = boxOpts;
 
-        if (ui.selectedBoxId !== "ALL" && eng.boxMap[ui.selectedBoxId]) {
-          flowBox.value = ui.selectedBoxId;
-          trdBox.value = ui.selectedBoxId;
-        } else {
-          if (p1) flowBox.value = p1;
-          if (p3) trdBox.value = p3;
-        }
+        if (p1 && eng.boxMap[p1]) flowBox.value = p1;
+        else if (ui.selectedBoxId !== "ALL" && eng.boxMap[ui.selectedBoxId]) flowBox.value = ui.selectedBoxId;
+        if (p3 && eng.boxMap[p3]) trdBox.value = p3;
+        else if (ui.selectedBoxId !== "ALL" && eng.boxMap[ui.selectedBoxId]) trdBox.value = ui.selectedBoxId;
         if (p2) flowTarget.value = p2;
         else if (eng.boxes.length > 1) flowTarget.value = eng.boxes[1].id;
 
@@ -3070,8 +3852,8 @@
                 '<div style="text-align:right;flex-shrink:0;">' +
                   '<div style="font-weight:800;font-size:14px;">-' + fmtTWD(e.amount) + "</div>" +
                   '<div style="margin-top:4px;display:flex;gap:4px;justify-content:flex-end;">' +
-                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="expense" data-id="' + esc(e.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">編輯</button>' +
-                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="expense" data-id="' + esc(e.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">刪</button>' +
+                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="expense" data-id="' + esc(e.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">編輯</button>' +
+                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="expense" data-id="' + esc(e.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">刪</button>' +
                   "</div>" +
                 "</div>" +
               "</div>"
@@ -3097,8 +3879,8 @@
               fxTwdSum += parseNum(f.fxOut);
               fxUsdSum += parseNum(f.fxIn);
             } else if (f.flowType === "fx_usd_to_twd") {
-              fxUsdSum += parseNum(f.fxOut);
-              fxTwdSum += parseNum(f.fxIn);
+              fxUsdSum -= parseNum(f.fxOut);
+              fxTwdSum -= parseNum(f.fxIn);
             }
           });
 
@@ -3107,7 +3889,7 @@
               "<strong>📊 " + esc(periodTitle) + " 出入金小計 (" + filteredFlw.length + " 筆)</strong>" +
               '<strong class="' + colorCls(inTwd - outTwd) + '" style="font-size:14px;">淨流入 ' + fmtSignedTWD(inTwd - outTwd) + "</strong>" +
             "</div>" +
-            '<div class="section-sub">外部入金：' + fmtTWD(inTwd) + " · 外部出金：" + fmtTWD(outTwd) + " · 換匯累計：" + fmtTWD(fxTwdSum) + " / " + fmtUSD(fxUsdSum) + "</div>";
+            '<div class="section-sub">外部入金：' + fmtTWD(inTwd) + " · 外部出金：" + fmtTWD(outTwd) + " · 淨換匯（台幣買美金為正）：" + fmtTWD(fxTwdSum) + " / " + fmtUSD(fxUsdSum) + "</div>";
 
           var sliceFlw = filteredFlw.slice(0, ui.ledgerLimit);
           loadMoreBtn.style.display = filteredFlw.length > ui.ledgerLimit ? "block" : "none";
@@ -3151,8 +3933,8 @@
                 '<div style="text-align:right;flex-shrink:0;">' +
                   '<div style="font-weight:800;font-size:13px;">' + amtStr + "</div>" +
                   '<div style="margin-top:4px;display:flex;gap:4px;justify-content:flex-end;">' +
-                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="flow" data-id="' + esc(f.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">編輯</button>' +
-                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="flow" data-id="' + esc(f.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">刪</button>' +
+                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="flow" data-id="' + esc(f.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">編輯</button>' +
+                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="flow" data-id="' + esc(f.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">刪</button>' +
                   "</div>" +
                 "</div>" +
               "</div>"
@@ -3171,9 +3953,9 @@
           var intSumTwd = 0;
 
           filteredTrd.forEach(function (t) {
-            var mult = t.currency === "USD" ? eng.refFx : 1;
+            var mult = t.currency === "USD" ? (parseNum(t.fxRate) || eng.refFx) : 1;
             if (t.tradeType === "buy") buySumTwd += (parseNum(t.shares) * parseNum(t.price) + parseNum(t.fee)) * mult;
-            else if (t.tradeType === "sell") sellSumTwd += Math.max(0, parseNum(t.shares) * parseNum(t.price) - parseNum(t.fee)) * mult;
+            else if (t.tradeType === "sell") sellSumTwd += (parseNum(t.shares) * parseNum(t.price) - parseNum(t.fee)) * mult;
             else if (t.tradeType === "dividend") divSumTwd += parseNum(t.incomeAmount) * mult;
             else if (t.tradeType === "lending") lendSumTwd += parseNum(t.incomeAmount) * mult;
             else if (t.tradeType === "interest") intSumTwd += parseNum(t.incomeAmount) * mult;
@@ -3223,8 +4005,8 @@
                 '<div style="text-align:right;flex-shrink:0;">' +
                   '<div style="font-weight:800;font-size:13px;">' + valStr + "</div>" +
                   '<div style="margin-top:4px;display:flex;gap:4px;justify-content:flex-end;">' +
-                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="trade" data-id="' + esc(t.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">編輯</button>' +
-                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="trade" data-id="' + esc(t.id) + '" style="min-height:26px;padding:2px 7px;font-size:11px;">刪</button>' +
+                    '<button type="button" class="btn btn-sm edit-rec-btn" data-kind="trade" data-id="' + esc(t.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">編輯</button>' +
+                    '<button type="button" class="btn btn-sm btn-danger del-rec-btn" data-kind="trade" data-id="' + esc(t.id) + '" style="min-height:40px;padding:2px 7px;font-size:11px;">刪</button>' +
                   "</div>" +
                 "</div>" +
               "</div>"
@@ -3294,10 +4076,14 @@
           document.getElementById("editModalTitle").textContent = "修改出入金 / 換匯紀錄";
           var isFx = rec.flowType === "fx_twd_to_usd" || rec.flowType === "fx_usd_to_twd";
           body.innerHTML =
+            '<div class="helper-hint">類型與幣別不可在此修改（' + esc(rec.flowType) + ' / ' + esc(rec.currency || "TWD") + '）；若填錯請刪除後重新新增。</div>' +
             '<div class="form-row-2">' +
-              '<div class="form-group"><label class="form-label">日期</label><input type="date" id="edDate" class="form-control" value="' + esc(rec.date) + '" /></div>' +
-              '<div class="form-group"><label class="form-label">所屬證券盒</label><select id="edBox" class="form-control">' + boxOpts + "</select></div>" +
+              '<div class="form-group"><label class="form-label" for="edDate">日期</label><input type="date" id="edDate" class="form-control" value="' + esc(rec.date) + '" /></div>' +
+              '<div class="form-group"><label class="form-label" for="edBox">所屬證券盒</label><select id="edBox" class="form-control">' + boxOpts + "</select></div>" +
             "</div>" +
+            (rec.flowType === "box_transfer"
+              ? '<div class="form-group"><label class="form-label" for="edTargetBox">轉入目標證券盒</label><select id="edTargetBox" class="form-control">' + boxOpts + "</select></div>"
+              : "") +
             (isFx
               ? '<div class="form-row-2"><div class="form-group"><label class="form-label">實際支出金額</label><input type="number" id="edFxOut" class="form-control" step="any" value="' + parseNum(rec.fxOut) + '" /></div>' +
                 '<div class="form-group"><label class="form-label">實際入帳金額</label><input type="number" id="edFxIn" class="form-control" step="any" value="' + parseNum(rec.fxIn) + '" /></div></div>'
@@ -3306,16 +4092,19 @@
             ) +
             '<div class="form-group"><label class="form-label">備註</label><input type="text" id="edNote" class="form-control" value="' + esc(rec.note || "") + '" /></div>';
           if (rec.boxId) document.getElementById("edBox").value = rec.boxId;
+          var edTarget = document.getElementById("edTargetBox");
+          if (edTarget && rec.targetBoxId) edTarget.value = rec.targetBoxId;
         } else {
           document.getElementById("editModalTitle").textContent = "修改股市 / 收益紀錄";
           var isBS = rec.tradeType === "buy" || rec.tradeType === "sell";
           body.innerHTML =
+            '<div class="helper-hint">類型與幣別不可在此修改（' + esc(rec.tradeType) + ' / ' + esc(rec.currency || "TWD") + '）；若填錯請刪除後重新新增。</div>' +
             '<div class="form-row-2">' +
-              '<div class="form-group"><label class="form-label">日期</label><input type="date" id="edDate" class="form-control" value="' + esc(rec.date) + '" /></div>' +
-              '<div class="form-group"><label class="form-label">所屬證券盒</label><select id="edBox" class="form-control">' + boxOpts + "</select></div>" +
+              '<div class="form-group"><label class="form-label" for="edDate">日期</label><input type="date" id="edDate" class="form-control" value="' + esc(rec.date) + '" /></div>' +
+              '<div class="form-group"><label class="form-label" for="edBox">所屬證券盒</label><select id="edBox" class="form-control">' + boxOpts + "</select></div>" +
             "</div>" +
             '<div class="form-row-2">' +
-              '<div class="form-group"><label class="form-label">股票代號</label><input type="text" id="edSym" class="form-control" value="' + esc(rec.symbol || "") + '" /></div>' +
+              '<div class="form-group"><label class="form-label" for="edSym">股票代號</label><input type="text" id="edSym" class="form-control" value="' + esc(rec.symbol || "") + '" /></div>' +
               '<div class="form-group"><label class="form-label">股票名稱</label><input type="text" id="edName" class="form-control" value="' + esc(rec.name || "") + '" /></div>' +
             "</div>" +
             (isBS
@@ -3338,38 +4127,70 @@
         var arr = kind === "expense" ? state.expenses : (kind === "flow" ? state.flows : state.trades);
         var rec = arr.find(function (x) { return x.id === id; });
         if (!rec) return;
-
-        rec.date = normalizeDate(document.getElementById("edDate").value);
-        rec.note = document.getElementById("edNote").value.trim();
+        var newDate = normalizeDate(document.getElementById("edDate").value);
+        var patch = { date: newDate, note: document.getElementById("edNote").value.trim() };
 
         if (kind === "expense") {
-          rec.category = document.getElementById("edCat").value.trim() || "其他";
-          rec.accountId = document.getElementById("edAcc").value;
-          rec.amount = parseNum(document.getElementById("edAmt").value);
+          patch.category = document.getElementById("edCat").value.trim() || "其他";
+          patch.accountId = document.getElementById("edAcc").value;
+          patch.amount = parseNum(document.getElementById("edAmt").value);
+          if (!(patch.amount > 0)) { showToast("消費金額必須大於 0", true); return; }
+          var eErr = validateRecordDate(newDate, patch.accountId === "living" ? "" : patch.accountId);
+          if (eErr) { showToast(eErr, true); return; }
         } else if (kind === "flow") {
-          rec.boxId = document.getElementById("edBox").value;
+          patch.boxId = document.getElementById("edBox").value;
+          var targetEl = document.getElementById("edTargetBox");
+          if (rec.flowType === "box_transfer") {
+            patch.targetBoxId = targetEl ? targetEl.value : rec.targetBoxId;
+            if (patch.boxId === patch.targetBoxId) { showToast("轉出與轉入證券盒不可相同", true); return; }
+          }
           var isFx = rec.flowType === "fx_twd_to_usd" || rec.flowType === "fx_usd_to_twd";
           if (isFx) {
-            rec.fxOut = parseNum(document.getElementById("edFxOut").value);
-            rec.fxIn = parseNum(document.getElementById("edFxIn").value);
+            patch.fxOut = parseNum(document.getElementById("edFxOut").value);
+            patch.fxIn = parseNum(document.getElementById("edFxIn").value);
+            if (!(patch.fxOut > 0) || !(patch.fxIn > 0)) { showToast("換匯支出與入帳金額都必須大於 0", true); return; }
           } else {
-            rec.amount = parseNum(document.getElementById("edAmt").value);
-            rec.twdPrincipal = parseNum(document.getElementById("edTwdPrin").value);
+            patch.amount = parseNum(document.getElementById("edAmt").value);
+            patch.twdPrincipal = parseNum(document.getElementById("edTwdPrin").value);
+            if (!(patch.amount > 0)) { showToast("金額必須大於 0", true); return; }
+            if (patch.twdPrincipal < 0) { showToast("折算台幣本金不可為負數", true); return; }
           }
+          var fErr = validateRecordDate(newDate, rec.flowType === "living_in" ? "" : patch.boxId);
+          if (fErr) { showToast(fErr, true); return; }
         } else {
-          rec.boxId = document.getElementById("edBox").value;
-          rec.symbol = document.getElementById("edSym").value.trim().toUpperCase();
-          rec.name = document.getElementById("edName").value.trim();
+          patch.boxId = document.getElementById("edBox").value;
+          patch.symbol = normalizeSymbolInput(document.getElementById("edSym").value);
+          patch.name = document.getElementById("edName").value.trim();
           var isBS = rec.tradeType === "buy" || rec.tradeType === "sell";
-          if (isBS) {
-            rec.shares = parseNum(document.getElementById("edShares").value);
-            rec.price = parseNum(document.getElementById("edPrice").value);
-            rec.fee = parseNum(document.getElementById("edFee").value);
-          } else {
-            rec.incomeAmount = parseNum(document.getElementById("edIncAmt").value);
+          if (rec.tradeType !== "interest" && !patch.symbol) { showToast("請輸入股票代號", true); return; }
+          var known = patch.symbol ? lookupTicker(patch.symbol) : null;
+          if (known && known.currency !== rec.currency) {
+            showToast(patch.symbol + " 幣別應為 " + known.currency + "，與原紀錄不同，請刪除後以正確幣別重建", true);
+            return;
           }
+          if (isBS) {
+            patch.shares = parseNum(document.getElementById("edShares").value);
+            patch.price = parseNum(document.getElementById("edPrice").value);
+            patch.fee = parseNum(document.getElementById("edFee").value);
+            if (!(patch.shares > 0) || !(patch.price > 0) || patch.fee < 0) {
+              showToast("股數與單價必須大於 0，手續費不可為負數", true);
+              return;
+            }
+            if (rec.tradeType === "sell") {
+              var sErr = validateSell(patch.boxId, rec.currency, patch.symbol, newDate, patch.shares, rec.id, null);
+              if (sErr) { showToast(sErr, true); return; }
+              if (patch.fee > patch.shares * patch.price) { showToast("手續費+稅不可大於賣出成交金額", true); return; }
+            }
+          } else {
+            patch.incomeAmount = parseNum(document.getElementById("edIncAmt").value);
+            if (!(patch.incomeAmount > 0)) { showToast("實領入帳金額必須大於 0", true); return; }
+          }
+          var tErr = validateRecordDate(newDate, patch.boxId);
+          if (tErr) { showToast(tErr, true); return; }
         }
 
+        Object.keys(patch).forEach(function (k) { rec[k] = patch[k]; });
+        state.isSampleData = false;
         saveState();
         closeModal("editRecordModal");
         renderAll();
@@ -3413,7 +4234,7 @@
          11. BATCH CSV / EXCEL PARSER & TEMPLATE GENERATOR
          ======================================================================== */
       function downloadCsvTemplate(tplType) {
-        var boxSample = state.boxes[0] ? state.boxes[0].name : "富邦證券";
+        var boxSample = csvEscape(state.boxes[0] ? state.boxes[0].name : "富邦證券");
         var content = "";
         var filename = "";
 
@@ -3454,39 +4275,50 @@
         showToast("已下載範本：" + filename);
       }
 
-      function splitCsvLine(line, delimiter) {
-        var out = [];
+      function parseCsvRows(text, delimiter) {
+        var rows = [];
+        var row = [];
         var cur = "";
         var inQuote = false;
-        for (var i = 0; i < line.length; i++) {
-          var ch = line[i];
-          if (ch === '"') {
-            if (inQuote && line[i + 1] === '"') {
-              cur += '"';
-              i++;
-            } else {
-              inQuote = !inQuote;
-            }
-          } else if (ch === delimiter && !inQuote) {
-            out.push(cur.trim());
+        var s = String(text || "").replace(/^\uFEFF/, "");
+        for (var i = 0; i < s.length; i++) {
+          var ch = s[i];
+          if (inQuote) {
+            if (ch === '"') {
+              if (s[i + 1] === '"') { cur += '"'; i++; }
+              else inQuote = false;
+            } else cur += ch;
+          } else if (ch === '"') {
+            inQuote = true;
+          } else if (ch === delimiter) {
+            row.push(cur.trim());
             cur = "";
-          } else {
-            cur += ch;
-          }
+          } else if (ch === "\n" || ch === "\r") {
+            if (ch === "\r" && s[i + 1] === "\n") i++;
+            row.push(cur.trim());
+            cur = "";
+            if (row.some(function (c) { return c !== ""; })) rows.push(row);
+            row = [];
+          } else cur += ch;
         }
-        out.push(cur.trim());
-        return out;
+        row.push(cur.trim());
+        if (row.some(function (c) { return c !== ""; })) rows.push(row);
+        return rows;
       }
 
       function resolveBoxIdFromInput(nameOrId) {
         var s = String(nameOrId || "").trim();
         if (!s || s === "日常消費帳戶" || s.toLowerCase() === "living") return "living";
-        for (var i = 0; i < state.boxes.length; i++) {
-          if (state.boxes[i].id === s || state.boxes[i].name === s || state.boxes[i].name.indexOf(s) !== -1) {
-            return state.boxes[i].id;
-          }
-        }
-        return state.boxes[0] ? state.boxes[0].id : "living";
+        var exact = state.boxes.filter(function (b) { return b.id === s || b.name === s; });
+        if (exact.length === 1) return exact[0].id;
+        var partial = state.boxes.filter(function (b) { return b.name.indexOf(s) !== -1; });
+        return partial.length === 1 ? partial[0].id : null;
+      }
+
+      function importRowHash(target, r) {
+        if (target === "expense") return JSON.stringify([r.date, r.category, r.accountId, r.amount, r.note || ""]);
+        if (target === "flow") return JSON.stringify([r.date, r.flowType, r.boxId, r.targetBoxId, r.currency, r.amount, r.twdPrincipal, r.fxOut, r.fxIn, r.note || ""]);
+        return JSON.stringify([r.date, r.tradeType, r.boxId, r.currency, r.symbol, r.shares, r.price, r.fee, r.incomeAmount, r.note || ""]);
       }
 
       function parseBatchImportPreview() {
@@ -3495,97 +4327,170 @@
         var previewBox = document.getElementById("importPreviewBox");
         var summaryEl = document.getElementById("importSummaryText");
         var tableEl = document.getElementById("importPreviewTable");
-
         ui.parsedImportRows = [];
+        ui.importErrors = [];
         if (!raw) {
           previewBox.style.display = "none";
           return;
         }
+        var firstLine = raw.split(/\r?\n/)[0] || "";
+        var delimiter = firstLine.indexOf("\t") !== -1 ? "\t" : (firstLine.indexOf(";") !== -1 && firstLine.indexOf(",") === -1 ? ";" : ",");
+        var rows = parseCsvRows(raw, delimiter);
+        if (rows.length && /日期|date|類型|type/i.test(rows[0].join(" "))) rows = rows.slice(1);
 
-        var lines = raw.split(/\r?\n/).filter(function (l) { return l.trim().length > 0; });
-        if (lines.length === 0) return;
-
-        var delimiter = lines[0].indexOf("\t") !== -1 ? "\t" : ",";
-        var startIdx = 0;
-        if (/日期|date|類型|type/i.test(lines[0])) startIdx = 1;
-
+        var existing = target === "expense" ? state.expenses : (target === "flow" ? state.flows : state.trades);
+        var existingHashes = {};
+        existing.forEach(function (r) { existingHashes[importRowHash(target, r)] = true; });
+        var batchHashes = {};
         var valid = [];
-        for (var i = startIdx; i < lines.length; i++) {
-          var cols = splitCsvLine(lines[i], delimiter);
-          if (cols.length < 3) continue;
+        var errors = [];
+        var acceptedTrades = [];
+
+        rows.forEach(function (cols, idx) {
+          var lineNo = idx + 2;
+          function fail(msg) { errors.push("第 " + lineNo + " 列：" + msg); }
+          if (cols.length < 3) { fail("欄位不足"); return; }
           var dt = normalizeDate(cols[0]);
+          if (!isValidDateStr(dt)) { fail("日期不正確（" + cols[0] + "）"); return; }
+          if (dt > todayStr()) { fail("未來日期不匯入"); return; }
+          var rec = null;
 
           if (target === "expense") {
             var amtE = parseNum(cols[3]);
-            if (amtE <= 0) continue;
-            valid.push({
-              id: uid("exp"),
-              date: dt,
-              category: cols[1] || "其他",
-              accountId: resolveBoxIdFromInput(cols[2]),
-              amount: amtE,
-              note: cols[4] || ""
-            });
+            var acc = resolveBoxIdFromInput(cols[2]);
+            if (!acc) { fail("找不到扣款帳戶「" + cols[2] + "」"); return; }
+            if (!(amtE > 0)) { fail("消費金額必須大於 0"); return; }
+            var eErr = validateRecordDate(dt, acc === "living" ? "" : acc);
+            if (eErr) { fail(eErr); return; }
+            rec = { id: uid("exp"), date: dt, category: cols[1] || "其他", accountId: acc, amount: amtE, note: cols[4] || "" };
           } else if (target === "flow") {
-            var ftRaw = String(cols[1] || "box_in").trim().toLowerCase();
+            var ft = String(cols[1] || "").trim().toLowerCase();
             var validFts = ["box_in", "box_out", "box_transfer", "fx_twd_to_usd", "fx_usd_to_twd", "living_in"];
-            var ft = validFts.indexOf(ftRaw) !== -1 ? ftRaw : "box_in";
+            if (validFts.indexOf(ft) === -1) { fail("未知資金類型「" + cols[1] + "」"); return; }
             var b1 = resolveBoxIdFromInput(cols[2]);
             var b2 = cols[3] ? resolveBoxIdFromInput(cols[3]) : "";
-            var currF = String(cols[4] || "TWD").toUpperCase() === "USD" ? "USD" : "TWD";
-            valid.push({
-              id: uid("flw"),
-              date: dt,
-              flowType: ft,
-              boxId: b1 === "living" ? (state.boxes[0] ? state.boxes[0].id : "") : b1,
-              targetBoxId: b2 === "living" ? "" : b2,
-              currency: currF,
-              amount: parseNum(cols[5]),
-              twdPrincipal: parseNum(cols[6]),
-              fxOut: parseNum(cols[7]),
-              fxIn: parseNum(cols[8]),
+            var currF = String(cols[4] || "TWD").trim().toUpperCase();
+            if (currF !== "TWD" && currF !== "USD") { fail("幣別必須是 TWD 或 USD"); return; }
+            if (ft !== "living_in" && (!b1 || b1 === "living")) { fail("找不到證券盒「" + cols[2] + "」"); return; }
+            if (ft === "box_transfer" && (!b2 || b2 === "living" || b2 === b1)) { fail("互轉目標證券盒不正確"); return; }
+            var amtF = parseNum(cols[5]);
+            var fxOut = parseNum(cols[7]);
+            var fxIn = parseNum(cols[8]);
+            var isFx = ft === "fx_twd_to_usd" || ft === "fx_usd_to_twd";
+            if (isFx && (!(fxOut > 0) || !(fxIn > 0))) { fail("換匯支出與入帳都必須大於 0"); return; }
+            if (!isFx && !(amtF > 0)) { fail("金額必須大於 0"); return; }
+            var fErr = validateRecordDate(dt, ft === "living_in" ? "" : b1);
+            if (fErr) { fail(fErr); return; }
+            rec = {
+              id: uid("flw"), date: dt, flowType: ft,
+              boxId: ft === "living_in" ? "" : b1,
+              targetBoxId: ft === "box_transfer" ? b2 : "",
+              currency: currF, amount: amtF, twdPrincipal: Math.max(0, parseNum(cols[6])),
+              fxOut: fxOut, fxIn: fxIn,
+              fxRate: currF === "USD" ? (parseNum(state.refFxRate) || 32.5) : 0,
               note: cols[9] || ""
-            });
+            };
           } else {
-            var ttRaw = String(cols[1] || "buy").trim().toLowerCase();
+            var tt = String(cols[1] || "").trim().toLowerCase();
             var validTts = ["buy", "sell", "dividend", "lending", "interest"];
-            var tt = validTts.indexOf(ttRaw) !== -1 ? ttRaw : "buy";
+            if (validTts.indexOf(tt) === -1) { fail("未知交易類型「" + cols[1] + "」"); return; }
             var bxId = resolveBoxIdFromInput(cols[2]);
-            if (bxId === "living" && state.boxes[0]) bxId = state.boxes[0].id;
-            var currT = String(cols[3] || "TWD").toUpperCase() === "USD" ? "USD" : "TWD";
-            var sym = String(cols[4] || "").trim().toUpperCase();
+            if (!bxId || bxId === "living") { fail("找不到證券盒「" + cols[2] + "」"); return; }
+            var currT = String(cols[3] || "TWD").trim().toUpperCase();
+            if (currT !== "TWD" && currT !== "USD") { fail("幣別必須是 TWD 或 USD"); return; }
+            var sym = normalizeSymbolInput(cols[4]);
             var info = lookupTicker(sym);
-            var nm = cols[5] || (info ? info.name : sym);
-            if (sym && nm) rememberCustomTicker(sym, nm, currT);
-            valid.push({
-              id: uid("trd"),
-              date: dt,
-              tradeType: tt,
-              boxId: bxId,
-              currency: currT,
-              symbol: sym,
-              name: nm,
-              shares: parseNum(cols[6]),
-              price: parseNum(cols[7]),
-              fee: parseNum(cols[8]),
-              incomeAmount: parseNum(cols[9]),
+            if (info && info.currency !== currT) { fail(sym + " 幣別應為 " + info.currency); return; }
+            var shares = parseNum(cols[6]);
+            var price = parseNum(cols[7]);
+            var fee = parseNum(cols[8]);
+            var income = parseNum(cols[9]);
+            if (tt === "buy" || tt === "sell") {
+              if (!sym) { fail("缺少股票代號"); return; }
+              if (!(shares > 0) || !(price > 0) || fee < 0) { fail("股數/單價必須大於 0，手續費不可為負"); return; }
+              if (tt === "sell" && fee > shares * price) { fail("手續費大於賣出成交金額"); return; }
+            } else {
+              if (tt !== "interest" && !sym) { fail("缺少股票代號"); return; }
+              if (!(income > 0)) { fail("實領收益金額必須大於 0"); return; }
+            }
+            var tErr = validateRecordDate(dt, bxId);
+            if (tErr) { fail(tErr); return; }
+            rec = {
+              id: uid("trd"), date: dt, tradeType: tt, boxId: bxId, currency: currT,
+              symbol: tt === "interest" ? "" : sym,
+              name: cols[5] || (info ? info.name : sym),
+              shares: shares, price: price, fee: fee, incomeAmount: income,
+              fxRate: currT === "USD" ? (parseNum(state.refFxRate) || 32.5) : 0,
               note: cols[10] || ""
-            });
+            };
+            if (tt === "sell") {
+              var sErr = validateSell(bxId, currT, sym, dt, shares, "", acceptedTrades);
+              if (sErr) { fail(sErr); return; }
+            }
+            acceptedTrades.push(rec);
           }
-        }
+
+          var hash = importRowHash(target, rec);
+          if (batchHashes[hash]) { fail("與本次匯入其他列重複，已略過"); return; }
+          batchHashes[hash] = true;
+          rec._dupExisting = !!existingHashes[hash];
+          valid.push(rec);
+        });
 
         ui.parsedImportRows = valid;
+        ui.importErrors = errors;
         previewBox.style.display = "block";
-        summaryEl.textContent = "✅ 成功解析 " + valid.length + " 筆有效資料（以下顯示前 5 筆預覽）：";
-
+        var dupCount = valid.filter(function (r) { return r._dupExisting; }).length;
+        summaryEl.textContent = "✅ 可匯入 " + valid.length + " 筆" +
+          (dupCount ? "（其中 " + dupCount + " 筆與現有帳本重複，附加匯入時會略過）" : "") +
+          (errors.length ? "；略過 " + errors.length + " 列" : "") + "（顯示前 5 筆）：";
         var sample = valid.slice(0, 5);
-        if (sample.length === 0) {
-          tableEl.innerHTML = "<tr><td>無有效資料列，請確認格式是否符合範本</td></tr>";
-          return;
-        }
-        tableEl.innerHTML = sample.map(function (r) {
-          return "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.tradeType || r.flowType || r.category) + "</td><td>" + esc(r.symbol || getBoxName(r.boxId || r.accountId)) + "</td><td>" + esc(r.amount || r.incomeAmount || (r.shares + "股@" + r.price) || (r.fxOut + "➔" + r.fxIn)) + "</td></tr>";
+        var html = sample.map(function (r) {
+          return "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.tradeType || r.flowType || r.category) + "</td><td>" +
+            esc(r.symbol || getBoxName(r.boxId || r.accountId)) + "</td><td>" +
+            esc(r.amount || r.incomeAmount || (r.shares + "股@" + r.price) || (r.fxOut + "➔" + r.fxIn)) + "</td></tr>";
         }).join("");
+        if (!sample.length) html = "<tr><td>無有效資料列，請確認格式是否符合範本</td></tr>";
+        if (errors.length) {
+          html += errors.slice(0, 8).map(function (e) {
+            return '<tr><td colspan="4" style="color:#b91c1c;white-space:normal;">⚠️ ' + esc(e) + "</td></tr>";
+          }).join("");
+          if (errors.length > 8) html += '<tr><td colspan="4">…另有 ' + (errors.length - 8) + " 列錯誤</td></tr>";
+        }
+        tableEl.innerHTML = html;
+      }
+
+      function holdingSharesAt(boxId, currency, symbol, dateStr, excludeId, extraTrades) {
+        var sym = normalizeSymbolInput(symbol);
+        var rows = state.trades.concat(extraTrades || [])
+          .filter(function (tr) {
+            return tr.id !== excludeId && tr.boxId === boxId &&
+              (tr.currency === "USD" ? "USD" : "TWD") === currency &&
+              normalizeSymbolInput(tr.symbol) === sym &&
+              isValidDateStr(tr.date) && tr.date <= dateStr &&
+              (tr.tradeType === "buy" || tr.tradeType === "sell");
+          })
+          .sort(function (a, b) { return a.date.localeCompare(b.date); });
+        var shares = 0;
+        rows.forEach(function (tr) {
+          if (tr.tradeType === "buy") shares += parseNum(tr.shares);
+          else shares = Math.max(0, shares - parseNum(tr.shares));
+        });
+        return shares;
+      }
+
+      function validateSell(boxId, currency, symbol, dateStr, shares, excludeId, extraTrades) {
+        var held = holdingSharesAt(boxId, currency, symbol, dateStr, excludeId, extraTrades);
+        if (parseNum(shares) > held + 0.000001) {
+          return "賣出股數超過 " + dateStr + " 時的持股（持有 " + held + " 股），請檢查日期、證券盒或股數";
+        }
+        return "";
+      }
+
+      function csvEscape(v) {
+        var s = String(v === null || v === undefined ? "" : v);
+        if (/^[=+\-@]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
       }
 
       /* ========================================================================
@@ -3595,25 +4500,31 @@
         /* Top Reference FX Rate & Quick Sync */
         document.getElementById("refFxInput").addEventListener("change", function (e) {
           var v = parseNum(e.target.value);
-          if (v > 0) {
-            state.refFxRate = v;
-            saveState();
-            renderAll();
-            showToast("已更新市值參考匯率為 " + v.toFixed(2));
+          if (!(v > 20 && v < 50)) {
+            e.target.value = parseNum(state.refFxRate).toFixed(2);
+            showToast("參考匯率超出合理範圍（20–50），已還原原值", true);
+            return;
           }
+          state.refFxRate = Number(v.toFixed(4));
+          state.fxUpdatedAt = todayStr() + " " + nowTimeStr();
+          saveState();
+          renderAll();
+          showToast("已更新市值參考匯率為 " + v.toFixed(2));
         });
 
         document.getElementById("btnQuickFxSync").addEventListener("click", function () {
-          showToast("正在抓取最新 USD/TWD 匯率...");
-          fetchLiveUsdTwdRate().then(function (r) {
-            if (r && r > 0) {
-              state.refFxRate = Number(r.toFixed(2));
+          showToast("正在抓取 USD/TWD 每日參考匯率...");
+          fetchLiveUsdTwdRate().then(function (fx) {
+            if (fx && fx.rate > 0) {
+              state.refFxRate = Number(fx.rate.toFixed(4));
               state.fxUpdatedAt = todayStr() + " " + nowTimeStr();
+              state.fxQuoteDate = fx.quoteDate || todayStr();
               saveState();
               renderAll();
-              showToast("✓ 已更新即時匯率：1 USD = " + state.refFxRate.toFixed(2) + " TWD");
+              showToast("✓ 已更新每日參考匯率：1 USD = " + state.refFxRate.toFixed(2) + " TWD" +
+                (state.fxQuoteDate ? "（" + state.fxQuoteDate + "）" : ""));
             } else {
-              showToast("無法取得即時匯率，請手動輸入", true);
+              showToast("無法取得參考匯率，請手動輸入", true);
             }
           });
         });
@@ -3645,7 +4556,9 @@
           ui.activeTab = tab;
 
           document.querySelectorAll(".nav-btn").forEach(function (b) {
-            b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+            var on = b.getAttribute("data-tab") === tab;
+            b.classList.toggle("active", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
           });
           document.querySelectorAll(".tab-panel").forEach(function (p) {
             p.classList.toggle("active", p.id === "panel-" + tab);
@@ -3673,7 +4586,7 @@
         document.getElementById("marketChartSvg").addEventListener("click", function (e) {
           var pt = e.target.closest(".chart-pt");
           if (!pt) return;
-          document.getElementById("chartPointLabel").textContent = pt.getAttribute("data-label") + " 持股市值";
+          document.getElementById("chartPointLabel").textContent = pt.getAttribute("data-label") + " 證券盒總市值";
           document.getElementById("chartPointValue").textContent = fmtTWD(pt.getAttribute("data-val"));
         });
 
@@ -3682,18 +4595,22 @@
           var eng = getEngine();
           var td = todayStr();
           var vals = {};
+          var stockVals = {};
           eng.boxes.forEach(function (b) {
-            vals[b.id] = Math.round(b.stockMktTwd);
+            vals[b.id] = Math.round(b.totalValTwd);
+            stockVals[b.id] = Math.round(b.stockMktTwd);
           });
           var existing = state.snapshots.find(function (s) { return s.date === td; });
           if (existing) {
+            existing.kind = "total";
             existing.values = vals;
+            existing.stockValues = stockVals;
           } else {
-            state.snapshots.push({ id: uid("snp"), date: td, values: vals });
+            state.snapshots.push({ id: uid("snp"), kind: "total", date: td, values: vals, stockValues: stockVals });
           }
           saveState();
           renderAll();
-          showToast("已記錄 " + td + " 各證券戶持股市值快照");
+          showToast("已記錄 " + td + " 各證券戶總市值快照（現金＋持股）");
         });
 
         /* Manage/Edit Snapshots Modal */
@@ -3708,12 +4625,28 @@
             var sid = saveBtn.getAttribute("data-snap");
             var snp = state.snapshots.find(function (x) { return x.id === sid; });
             if (!snp) return;
-            var dIn = document.querySelector('.snap-date-in[data-snap="' + sid + '"]');
-            if (dIn) snp.date = normalizeDate(dIn.value);
+            var listEl = document.getElementById("snapshotEditList");
+            var dIn = findByData(listEl, "snap-date-in", "data-snap", sid);
+            var newDate = dIn ? normalizeDate(dIn.value) : snp.date;
+            if (!isValidDateStr(newDate) || newDate > todayStr()) {
+              showToast("快照日期不正確或為未來日期", true);
+              return;
+            }
+            if (state.snapshots.some(function (x) { return x.id !== sid && x.date === newDate; })) {
+              showToast("該日期已有快照，請直接修改那一筆", true);
+              return;
+            }
+            snp.date = newDate;
+            snp.kind = "total";
             if (!snp.values) snp.values = {};
-            document.querySelectorAll('.snap-val-in[data-snap="' + sid + '"]').forEach(function (inp) {
-              snp.values[inp.getAttribute("data-box")] = parseNum(inp.value);
+            var badVal = false;
+            listEl.querySelectorAll(".snap-val-in").forEach(function (inp) {
+              if (inp.getAttribute("data-snap") !== sid) return;
+              var v = parseNum(inp.value);
+              if (v < 0) badVal = true;
+              snp.values[inp.getAttribute("data-box")] = v;
             });
+            if (badVal) { showToast("快照總市值不可為負數", true); return; }
             saveState();
             renderAll();
             renderSnapshotModalList();
@@ -3722,6 +4655,7 @@
           }
           var delBtn = e.target.closest(".del-snap-btn");
           if (delBtn) {
+            if (!window.confirm("確定刪除這筆歷史快照？刪除後圖表與回撤計算會改變。")) return;
             var delId = delBtn.getAttribute("data-snap");
             state.snapshots = state.snapshots.filter(function (x) { return x.id !== delId; });
             saveState();
@@ -3744,13 +4678,14 @@
           var btn = e.target.closest(".apply-px-btn");
           if (!btn) return;
           var sym = btn.getAttribute("data-sym");
-          var inp = document.querySelector('.quick-px-input[data-sym="' + sym + '"]');
+          var curr = btn.getAttribute("data-curr") || "TWD";
+          var inp = findByData(document.getElementById("overviewQuickPriceList"), "quick-px-input", "data-sym", sym);
           var v = inp ? parseNum(inp.value) : 0;
           if (v <= 0) {
             showToast("請輸入大於 0 的有效股價", true);
             return;
           }
-          state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() + " " + nowTimeStr() };
+          state.marketPrices[priceKey(curr, sym)] = { price: v, source: "manual", kind: "manual", provider: "手動", quoteDate: todayStr(), updatedAt: todayStr() + " " + nowTimeStr(), locked: true };
           saveState();
           renderAll();
           showToast("已更新 " + sym + " 市價為 " + v);
@@ -3761,13 +4696,14 @@
           var applyBtn = e.target.closest(".apply-port-px-btn");
           if (applyBtn) {
             var sym = applyBtn.getAttribute("data-sym");
-            var inp = document.querySelector('.port-px-input[data-sym="' + sym + '"]');
+            var curr = applyBtn.getAttribute("data-curr") || "TWD";
+            var inp = findByData(document.getElementById("portfolioHoldingsList"), "port-px-input", "data-sym", sym);
             var v = inp ? parseNum(inp.value) : 0;
             if (v <= 0) {
               showToast("請輸入大於 0 的有效股價", true);
               return;
             }
-            state.marketPrices[sym] = { price: v, source: "manual", updatedAt: todayStr() + " " + nowTimeStr() };
+            state.marketPrices[priceKey(curr, sym)] = { price: v, source: "manual", kind: "manual", provider: "手動", quoteDate: todayStr(), updatedAt: todayStr() + " " + nowTimeStr(), locked: true };
             saveState();
             renderAll();
             showToast("已更新 " + sym + " 市價為 " + v);
@@ -3783,16 +4719,13 @@
               .then(function (res) {
                 fetchBtn.disabled = false;
                 if (res && res.price > 0) {
-                  state.marketPrices[fSym] = {
-                    price: res.price,
-                    source: res.source,
-                    updatedAt: todayStr() + " " + nowTimeStr()
-                  };
+                  applyQuoteResult({ symbol: fSym, currency: fCurr, name: fSym }, res, todayStr() + " " + nowTimeStr());
                   saveState();
                   renderAll();
-                  showToast("✓ " + fSym + " 已更新為 " + res.price + " (" + (res.source === "live" ? "最新報價" : "前日收盤") + ")");
+                  showToast("✓ " + fSym + " 已更新為 " + res.price + "（" + quoteMetaLabel(getPriceMeta(fCurr, fSym), false) + "）");
                 } else {
-                  showToast("無法連線抓取 " + fSym + "，請直接輸入收盤價按「套用」", true);
+                  var reason = ui.lastQuoteErrors[priceKey(fCurr, fSym)] || "";
+                  showToast("無法抓取 " + fSym + (reason ? "：" + reason : "") + "，請直接輸入市價按「套用」", true);
                 }
               })
               .catch(function () {
@@ -3825,10 +4758,13 @@
             var amt = parseNum(document.getElementById("expAmount").value);
             var note = document.getElementById("expNote").value.trim();
 
+            var dateErr = validateRecordDate(dt, acc === "living" ? "" : acc);
+            if (dateErr) { showToast(dateErr, true); return; }
             if (amt <= 0) {
               showToast("請輸入大於 0 的消費金額", true);
               return;
             }
+            state.isSampleData = false;
             state.expenses.push({
               id: uid("exp"),
               date: dt,
@@ -3891,6 +4827,8 @@
               showToast("轉出與轉入證券盒不可相同", true);
               return;
             }
+            var flowDateErr = validateRecordDate(dt, ft === "living_in" ? "" : bx1);
+            if (flowDateErr) { showToast(flowDateErr, true); return; }
 
             if (ft === "fx_twd_to_usd" || ft === "fx_usd_to_twd") {
               var fxOut = parseNum(document.getElementById("fxOutAmount").value);
@@ -3899,6 +4837,7 @@
                 showToast("請同時輸入實際支出與實際入帳金額", true);
                 return;
               }
+              state.isSampleData = false;
               state.flows.push({
                 id: uid("flw"),
                 date: dt,
@@ -3906,6 +4845,7 @@
                 boxId: bx1,
                 targetBoxId: "",
                 currency: "USD",
+                fxRate: parseNum(state.refFxRate) || 32.5,
                 amount: 0,
                 twdPrincipal: 0,
                 fxOut: fxOut,
@@ -3924,13 +4864,15 @@
                 ? (parseNum(document.getElementById("flowTwdPrincipal").value) || Math.round(amt * (parseNum(state.refFxRate) || 32.5)))
                 : amt;
 
+              state.isSampleData = false;
               state.flows.push({
                 id: uid("flw"),
                 date: dt,
                 flowType: ft,
                 boxId: ft === "living_in" ? "" : bx1,
                 targetBoxId: ft === "box_transfer" ? bx2 : "",
-                currency: ft === "box_transfer" ? "TWD" : curr,
+                currency: curr,
+                fxRate: curr === "USD" ? (parseNum(state.refFxRate) || 32.5) : 0,
                 amount: amt,
                 twdPrincipal: twdPrin,
                 fxOut: 0,
@@ -3958,7 +4900,7 @@
         document.getElementById("trdCurrency").addEventListener("change", updateTradePreview);
 
         document.getElementById("trdSymbol").addEventListener("input", function (e) {
-          var sym = e.target.value.trim().toUpperCase();
+          var sym = normalizeSymbolInput(e.target.value);
           var info = lookupTicker(sym);
           if (info) {
             document.getElementById("trdName").value = info.name;
@@ -3973,12 +4915,20 @@
             var tt = document.getElementById("trdType").value;
             var bxId = document.getElementById("trdBoxId").value;
             var curr = document.getElementById("trdCurrency").value;
-            var sym = document.getElementById("trdSymbol").value.trim().toUpperCase();
+            var sym = normalizeSymbolInput(document.getElementById("trdSymbol").value);
             var nm = document.getElementById("trdName").value.trim();
             var note = document.getElementById("trdNote").value.trim();
 
             if (!bxId) {
               showToast("請選擇所屬證券盒", true);
+              return;
+            }
+            var tradeDateErr = validateRecordDate(dt, bxId);
+            if (tradeDateErr) { showToast(tradeDateErr, true); return; }
+            var knownTicker = sym ? lookupTicker(sym) : null;
+            if (knownTicker && knownTicker.currency !== curr) {
+              showToast(sym + " 應為 " + knownTicker.currency + " 幣別，已自動更正，請確認後再送出", true);
+              document.getElementById("trdCurrency").value = knownTicker.currency;
               return;
             }
 
@@ -3990,13 +4940,19 @@
                 showToast("請輸入股票代號", true);
                 return;
               }
-              if (sh <= 0 || px <= 0) {
-                showToast("請輸入有效的股數與成交單價", true);
+              if (sh <= 0 || px <= 0 || fee < 0) {
+                showToast("請輸入有效的股數、成交單價與不小於 0 的手續費", true);
                 return;
+              }
+              if (tt === "sell") {
+                var sellErr = validateSell(bxId, curr, sym, dt, sh, "", null);
+                if (sellErr) { showToast(sellErr, true); return; }
+                if (fee > sh * px) { showToast("手續費+稅不可大於賣出成交金額", true); return; }
               }
               var resolvedName = nm || (lookupTicker(sym) ? lookupTicker(sym).name : sym);
               rememberCustomTicker(sym, resolvedName, curr);
 
+              state.isSampleData = false;
               state.trades.push({
                 id: uid("trd"),
                 date: dt,
@@ -4009,11 +4965,12 @@
                 price: px,
                 fee: fee,
                 incomeAmount: 0,
+                fxRate: curr === "USD" ? (parseNum(state.refFxRate) || 32.5) : 0,
                 note: note
               });
 
-              if (!state.marketPrices[sym]) {
-                state.marketPrices[sym] = { price: px, source: "manual", updatedAt: dt };
+              if (!getPriceMeta(curr, sym)) {
+                state.marketPrices[priceKey(curr, sym)] = { price: px, source: "manual", kind: "manual", provider: "成交價", quoteDate: dt, updatedAt: dt, locked: false };
               }
               document.getElementById("trdShares").value = "";
               document.getElementById("trdPrice").value = "";
@@ -4031,6 +4988,7 @@
               var resolvedIncName = nm || (lookupTicker(sym) ? lookupTicker(sym).name : sym);
               if (sym && resolvedIncName) rememberCustomTicker(sym, resolvedIncName, curr);
 
+              state.isSampleData = false;
               state.trades.push({
                 id: uid("trd"),
                 date: dt,
@@ -4043,6 +5001,7 @@
                 price: 0,
                 fee: 0,
                 incomeAmount: inc,
+                fxRate: curr === "USD" ? (parseNum(state.refFxRate) || 32.5) : 0,
                 note: note
               });
               document.getElementById("trdIncomeAmount").value = "";
@@ -4057,9 +5016,10 @@
 
             /* Auto-fetch live quote for newly added stock symbol if missing */
             if (sym && tt === "buy") {
+              var stateRef2 = state;
               fetchStockQuoteCascade(sym, curr).then(function (res) {
-                if (res && res.price > 0) {
-                  state.marketPrices[sym] = { price: res.price, source: res.source, updatedAt: todayStr() + " " + nowTimeStr() };
+                if (state !== stateRef2) return;
+                if (res && res.price > 0 && applyQuoteResult({ symbol: sym, currency: curr, name: nm || sym }, res, todayStr() + " " + nowTimeStr())) {
                   saveState();
                   renderAll();
                 }
@@ -4090,9 +5050,11 @@
           ui.ledgerLimit = 40;
           renderLedgers(getEngine());
         });
+        var keywordTimer = null;
         document.getElementById("filterKeyword").addEventListener("input", function () {
           ui.ledgerLimit = 40;
-          renderLedgers(getEngine());
+          clearTimeout(keywordTimer);
+          keywordTimer = setTimeout(function () { renderLedgers(getEngine()); }, 180);
         });
 
         document.getElementById("btnLoadMoreLedger").addEventListener("click", function () {
@@ -4108,6 +5070,7 @@
           }
           var delBtn = e.target.closest(".del-rec-btn");
           if (delBtn) {
+            if (!window.confirm("確定刪除這筆紀錄？帳本會立即重新計算。建議先匯出 JSON 備份。")) return;
             var kind = delBtn.getAttribute("data-kind");
             var id = delBtn.getAttribute("data-id");
             if (kind === "expense") state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
@@ -4142,7 +5105,9 @@
         document.getElementById("csvFileInput").addEventListener("change", function (e) {
           var file = e.target.files && e.target.files[0];
           if (!file) return;
+          if (file.size > 5 * 1024 * 1024) { showToast("檔案超過 5MB，請分批匯入", true); e.target.value = ""; return; }
           var reader = new FileReader();
+          reader.onerror = function () { showToast("檔案讀取失敗，請重新選擇", true); };
           reader.onload = function (ev) {
             var txt = ev.target.result || "";
             if (txt.indexOf("\uFFFD") !== -1) {
@@ -4170,21 +5135,34 @@
             return;
           }
           var target = document.getElementById("importTargetLedger").value;
-          if (target === "expense") {
-            state.expenses = replaceMode ? ui.parsedImportRows.slice() : state.expenses.concat(ui.parsedImportRows);
-          } else if (target === "flow") {
-            state.flows = replaceMode ? ui.parsedImportRows.slice() : state.flows.concat(ui.parsedImportRows);
-          } else {
-            state.trades = replaceMode ? ui.parsedImportRows.slice() : state.trades.concat(ui.parsedImportRows);
+          var rows = ui.parsedImportRows.filter(function (r) { return replaceMode || !r._dupExisting; })
+            .map(function (r) {
+              var copy = {};
+              Object.keys(r).forEach(function (k) { if (k !== "_dupExisting") copy[k] = r[k]; });
+              return copy;
+            });
+          if (rows.length === 0) {
+            showToast("這些資料都與現有帳本重複，沒有新增", true);
+            return;
           }
-          var cnt = ui.parsedImportRows.length;
+          if (replaceMode && !window.confirm("確定覆蓋此帳本？現有同類紀錄會被 " + rows.length + " 筆匯入資料取代。建議先匯出 JSON 備份。")) return;
+          if (target === "expense") {
+            state.expenses = replaceMode ? rows : state.expenses.concat(rows);
+          } else if (target === "flow") {
+            state.flows = replaceMode ? rows : state.flows.concat(rows);
+          } else {
+            state.trades = replaceMode ? rows : state.trades.concat(rows);
+            rows.forEach(function (r) {
+              if (r.symbol && r.name) rememberCustomTicker(r.symbol, r.name, r.currency, marketForHolding(r));
+            });
+          }
+          state.isSampleData = false;
+          ui.quoteToken++;
           saveState();
           closeModal("importModal");
           renderAll();
-          showToast("✓ 已成功批次匯入 " + cnt + " 筆資料");
-          if (target === "trade" && state.autoSyncOnStart) {
-            syncAllLiveQuotes(true);
-          }
+          showToast("✓ 已成功批次匯入 " + rows.length + " 筆資料");
+          if (target === "trade" && state.autoSyncOnStart) syncAllLiveQuotes(true);
         }
 
         document.getElementById("btnConfirmImportAppend").addEventListener("click", function () {
@@ -4196,6 +5174,9 @@
 
         /* JSON Export & Import */
         document.getElementById("btnExportJson").addEventListener("click", function () {
+          state.schemaVersion = 2;
+          state.lastBackupAt = todayStr() + " " + nowTimeStr();
+          saveState(true);
           var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8;" });
           var url = URL.createObjectURL(blob);
           var a = document.createElement("a");
@@ -4215,20 +5196,30 @@
         document.getElementById("jsonFileInput").addEventListener("change", function (e) {
           var file = e.target.files && e.target.files[0];
           if (!file) return;
+          if (file.size > 10 * 1024 * 1024) {
+            showToast("備份檔超過 10MB，無法還原", true);
+            e.target.value = "";
+            return;
+          }
           var reader = new FileReader();
+          reader.onerror = function () { showToast("備份檔讀取失敗", true); };
           reader.onload = function (ev) {
             try {
               var parsed = JSON.parse(ev.target.result);
-              if (!parsed || !Array.isArray(parsed.boxes) || parsed.boxes.length === 0) {
-                throw new Error("格式不正確");
-              }
-              state = parsed;
+              var restored = normalizeState(parsed);
+              var summary = restored.boxes.length + " 個證券盒、" + restored.trades.length + " 筆交易、" +
+                restored.flows.length + " 筆出入金、" + restored.expenses.length + " 筆消費";
+              if (!window.confirm("確定還原這份備份？（" + summary + "）目前帳本會先自動保留一份還原前備份。")) return;
+              storageSet(STORAGE_KEY + "_pre_restore_backup", JSON.stringify(state));
+              state = restored;
               ui.selectedBoxId = "ALL";
+              ui.quoteToken++;
+              ui.loadWarning = "";
               saveState();
               renderAll();
               showToast("✓ 已成功還原 JSON 備份資料");
             } catch (err) {
-              showToast("JSON 備份檔格式錯誤：" + err.message, true);
+              showToast("JSON 備份檔格式錯誤，未更動目前帳本：" + err.message, true);
             }
           };
           reader.readAsText(file, "UTF-8");
@@ -4242,13 +5233,14 @@
           div.className = "stock-item setup-box-item";
           div.innerHTML =
             '<div class="form-row-2">' +
-              '<input type="text" class="form-control sb-name" placeholder="證券戶名稱" value="' + esc(defaultName || "") + '" style="min-height:36px;font-size:12px;" />' +
-              '<input type="number" class="form-control sb-prin tabular" placeholder="期初累計本金(TWD)" inputmode="decimal" style="min-height:36px;font-size:12px;" />' +
+              '<input type="text" class="form-control sb-name" placeholder="證券戶名稱" aria-label="證券戶名稱" value="' + esc(defaultName || "") + '" style="min-height:40px;" />' +
+              '<input type="number" class="form-control sb-prin tabular" placeholder="期初累計本金(TWD)" aria-label="期初累計本金" inputmode="decimal" style="min-height:40px;" />' +
             "</div>" +
             '<div class="form-row-2" style="margin-top:6px;">' +
-              '<input type="number" class="form-control sb-twd tabular" placeholder="期初台幣現金" inputmode="decimal" style="min-height:36px;font-size:12px;" />' +
-              '<input type="number" class="form-control sb-usd tabular" placeholder="期初美金現金" inputmode="decimal" style="min-height:36px;font-size:12px;" />' +
-            "</div>";
+              '<input type="number" class="form-control sb-twd tabular" placeholder="期初台幣現金" aria-label="期初台幣現金" inputmode="decimal" style="min-height:40px;" />' +
+              '<input type="number" class="form-control sb-usd tabular" placeholder="期初美金現金" aria-label="期初美金現金" inputmode="decimal" style="min-height:40px;" />' +
+            "</div>" +
+            '<input type="number" class="form-control sb-stock tabular" placeholder="期初持股市值 TWD（若期初已有股票）" aria-label="期初持股市值" inputmode="decimal" style="min-height:40px;margin-top:6px;" />';
           wrap.appendChild(div);
         }
 
@@ -4268,27 +5260,42 @@
 
         document.getElementById("btnConfirmSetup").addEventListener("click", function () {
           var dt = normalizeDate(document.getElementById("setupDate").value);
+          if (!isValidDateStr(dt) || dt > todayStr()) { showToast("建帳起算日期不正確或為未來日期", true); return; }
           var liv = parseNum(document.getElementById("setupLivingCash").value);
           var newBoxes = [];
           document.querySelectorAll(".setup-box-item").forEach(function (row) {
             var nm = row.querySelector(".sb-name").value.trim();
             if (!nm) return;
+            var cashTwd = parseNum(row.querySelector(".sb-twd").value);
+            var cashUsd = parseNum(row.querySelector(".sb-usd").value);
+            var stockVal = Math.max(0, parseNum(row.querySelector(".sb-stock").value));
+            var principal = parseNum(row.querySelector(".sb-prin").value);
+            if (!(principal > 0)) principal = cashTwd + cashUsd * (parseNum(state.refFxRate) || 32.5) + stockVal;
             newBoxes.push({
               id: uid("box"),
               name: nm,
               initDate: dt,
-              initPrincipal: parseNum(row.querySelector(".sb-prin").value),
-              initCashTwd: parseNum(row.querySelector(".sb-twd").value),
-              initCashUsd: parseNum(row.querySelector(".sb-usd").value)
+              initPrincipal: principal,
+              initCashTwd: cashTwd,
+              initCashUsd: cashUsd,
+              initStockValueTwd: stockVal
             });
           });
           if (newBoxes.length === 0) {
             showToast("請至少輸入一個證券戶名稱", true);
             return;
           }
+          if (!window.confirm("確定清空目前帳本並重新建帳？建議先匯出 JSON 備份，此動作無法復原。")) return;
+          storageSet(STORAGE_KEY + "_pre_setup_backup", JSON.stringify(state));
           state = {
+            schemaVersion: 2,
+            isSampleData: false,
+            lastBackupAt: state.lastBackupAt || "",
+            lastQuoteSyncAt: "",
+            tickerMarkets: state.tickerMarkets || {},
             refFxRate: parseNum(state.refFxRate) || 32.5,
             fxUpdatedAt: state.fxUpdatedAt || "",
+            fxQuoteDate: state.fxQuoteDate || "",
             autoSyncOnStart: state.autoSyncOnStart !== false,
             livingInitCash: liv,
             boxes: newBoxes,
@@ -4299,6 +5306,8 @@
             snapshots: [],
             customTickers: state.customTickers || {}
           };
+          ui.quoteToken++;
+          ui.loadWarning = "";
           ui.selectedBoxId = "ALL";
           saveState();
           closeModal("setupModal");
@@ -4315,6 +5324,7 @@
           document.getElementById("boxInitPrincipalInput").value = "0";
           document.getElementById("boxInitCashTwdInput").value = "0";
           document.getElementById("boxInitCashUsdInput").value = "0";
+          document.getElementById("boxInitStockInput").value = "0";
           openModal("boxModal");
         });
 
@@ -4330,12 +5340,23 @@
             document.getElementById("boxInitPrincipalInput").value = parseNum(b.initPrincipal);
             document.getElementById("boxInitCashTwdInput").value = parseNum(b.initCashTwd);
             document.getElementById("boxInitCashUsdInput").value = parseNum(b.initCashUsd);
+            document.getElementById("boxInitStockInput").value = parseNum(b.initStockValueTwd);
             openModal("boxModal");
             return;
           }
           var delBtn = e.target.closest(".del-box-btn");
           if (delBtn && state.boxes.length > 1) {
             var delId = delBtn.getAttribute("data-id");
+            var refCount =
+              state.trades.filter(function (x) { return x.boxId === delId; }).length +
+              state.flows.filter(function (x) { return x.boxId === delId || x.targetBoxId === delId; }).length +
+              state.expenses.filter(function (x) { return x.accountId === delId; }).length +
+              state.snapshots.filter(function (x) { return x.values && parseNum(x.values[delId]) !== 0; }).length;
+            if (refCount > 0) {
+              showToast("此證券盒仍有 " + refCount + " 筆相關紀錄或快照，為避免資產消失無法直接刪除；請先搬移/刪除紀錄", true);
+              return;
+            }
+            if (!window.confirm("確定刪除這個空白證券盒？")) return;
             state.boxes = state.boxes.filter(function (x) { return x.id !== delId; });
             if (ui.selectedBoxId === delId) ui.selectedBoxId = "ALL";
             saveState();
@@ -4351,13 +5372,25 @@
             showToast("請輸入證券戶名稱", true);
             return;
           }
+          var initDate = normalizeDate(document.getElementById("boxInitDateInput").value);
+          if (!isValidDateStr(initDate) || initDate > todayStr()) {
+            showToast("開戶/起算日期不正確或為未來日期", true);
+            return;
+          }
+          var cashTwd2 = parseNum(document.getElementById("boxInitCashTwdInput").value);
+          var cashUsd2 = parseNum(document.getElementById("boxInitCashUsdInput").value);
+          var stockVal2 = parseNum(document.getElementById("boxInitStockInput").value);
+          if (stockVal2 < 0) { showToast("期初持股市值不可為負數", true); return; }
+          var principal2 = parseNum(document.getElementById("boxInitPrincipalInput").value);
+          if (!(principal2 > 0)) principal2 = cashTwd2 + cashUsd2 * (parseNum(state.refFxRate) || 32.5) + stockVal2;
           var payload = {
             id: id || uid("box"),
             name: nm,
-            initDate: normalizeDate(document.getElementById("boxInitDateInput").value),
-            initPrincipal: parseNum(document.getElementById("boxInitPrincipalInput").value),
-            initCashTwd: parseNum(document.getElementById("boxInitCashTwdInput").value),
-            initCashUsd: parseNum(document.getElementById("boxInitCashUsdInput").value)
+            initDate: initDate,
+            initPrincipal: principal2,
+            initCashTwd: cashTwd2,
+            initCashUsd: cashUsd2,
+            initStockValueTwd: stockVal2
           };
           if (id) {
             var idx = state.boxes.findIndex(function (x) { return x.id === id; });
@@ -4369,6 +5402,18 @@
           closeModal("boxModal");
           renderAll();
           showToast("✓ 已儲存證券戶設定");
+        });
+
+        document.querySelectorAll(".modal-backdrop").forEach(function (overlay) {
+          overlay.addEventListener("click", function (e) {
+            if (e.target === overlay) overlay.classList.remove("open");
+          });
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key !== "Escape") return;
+          document.querySelectorAll(".modal-backdrop.open").forEach(function (overlay) {
+            overlay.classList.remove("open");
+          });
         });
 
         /* Universal Modal Close Buttons */
@@ -4393,6 +5438,7 @@
           syncFlowFormVisibility();
           syncTradeFormVisibility();
           renderAll();
+          if (ui.loadWarning) showToast(ui.loadWarning, true);
 
           /* Automatically sync live USD/TWD rate and stock prices on startup */
           if (state.autoSyncOnStart) {
