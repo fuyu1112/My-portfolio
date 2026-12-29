@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>多帳戶資金盒記帳本 V2.2 | Multi-Box Fund & Portfolio Tracker</title>
+  <title>多帳戶資金盒記帳本 V2.2.2 | Multi-Box Fund & Portfolio Tracker</title>
   <style>
     :root {
       --bg: #f4f6fa;
@@ -835,7 +835,7 @@
           <div class="section-header">
             <div>
               <div class="section-title">參考匯率與最新 / 收盤價</div>
-              <div class="section-sub">批次優先、多源備援（證交所 MIS／櫃買／Yahoo／Stooq），並標示來源與行情日期</div>
+              <div class="section-sub">批次優先、多源備援（證交所 MIS／櫃買／Yahoo），並標示來源與行情日期</div>
             </div>
             <button type="button" id="btnFetchQuotesOverview" class="btn btn-emerald btn-sm">🔄 一鍵更新匯率與股價</button>
           </div>
@@ -1912,9 +1912,15 @@
       }
 
       /* ========================================================================
-         4. BATCH-FIRST MULTI-SOURCE QUOTE ENGINE (V2.2)
+         4. BATCH-FIRST MULTI-SOURCE QUOTE ENGINE (V2.2.2)
          台股: 證交所 MIS 批次 -> Yahoo 正確後綴 -> TWSE/TPEX 官方收盤
-         美股: Stooq 批次 -> Yahoo 補缺
+         美股: Yahoo 逐檔（併發 2）
+         V2.2.2: 2026-12-29 中午實測 allorigins 轉 520/522（早上還正常）、codetabs 521、
+         corsproxy 401，公開代理全數失效；新增 CORX 公開代理並排第一順位
+         （同日實測 Yahoo 美股/台股、證交所 MIS、TWSE 官方檔皆約 2-4 秒回應，CORS 正常）。
+         CORX 公開金鑰為共用額度、best-effort，請求僅含報價代號，不含個人資料；
+         長期穩定方案仍是自架 Cloudflare Worker relay。
+         V2.2.1: Stooq 自 2026-03 起需 apikey 且免鑰端點回 404，移除以免每次白等代理逾時
          匯率: 每日參考匯率 (er-api -> jsDelivr -> pages.dev)
          公開 CORS 代理只作備援，並有熔斷、併發上限與完整逾時保護。
          ======================================================================== */
@@ -1984,15 +1990,21 @@
         }
         var proxies = [
           {
-            name: "codetabs",
+            name: "corx",
             run: function () {
-              return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6500);
+              return fetchWithTimeout("https://corx.envx.cn/fetch?url=" + encodeURIComponent(targetUrl) + "&corx-key=corx_wurhkSx9Z5GkXBs85bu8iyqJ-963qATW", opts.proxyTimeout || 8000);
             }
           },
           {
             name: "allorigins-raw",
             run: function () {
               return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6500);
+            }
+          },
+          {
+            name: "codetabs",
+            run: function () {
+              return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(targetUrl), opts.proxyTimeout || 6500);
             }
           },
           {
@@ -2188,7 +2200,7 @@
           .catch(function (firstErr) {
             if (firstErr && firstErr.status === 404) throw firstErr;
             return fetchTextWithCorsCascade("https://query1.finance.yahoo.com" + path, {
-              proxyTimeout: 6000, onlyProxies: ["codetabs", "allorigins-raw"]
+              proxyTimeout: 6000, onlyProxies: ["corx", "allorigins-raw", "codetabs"]
             }).then(function (txt) { return parseYahooChart(txt, yahooSymbol, expectedCurrency); });
           });
       }
@@ -2409,7 +2421,6 @@
               function () { return fetchOfficialTaiwanPrices([h]); }
             ]
           : [
-              function () { return fetchStooqBatch([h]); },
               function () {
                 return fetchYahooChartViaProxy(yahooSymbolFor(sym, "USD"), "USD")
                   .then(function (r) { var o = {}; o[key] = r; return o; });
@@ -2524,9 +2535,6 @@
         var batchJobs = [
           fetchTaiwanMisBatch(twHoldings).then(applyMap).catch(function (err) {
             twHoldings.forEach(function (h) { errors[priceKey(h.currency, h.symbol)] = "MIS " + describeQuoteError(err); });
-          }),
-          fetchStooqBatch(usHoldings).then(applyMap).catch(function (err) {
-            usHoldings.forEach(function (h) { errors[priceKey(h.currency, h.symbol)] = "Stooq " + describeQuoteError(err); });
           })
         ];
 
